@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { VehicleCard } from "@/components/frontend/VehicleCard";
-import { brandKey, useFleet } from "lib/fleet";
+import { brandKey, getDeletedVehicleIds, useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
 import { useStore } from "lib/store";
 import type { Vehicle } from "lib/types";
@@ -25,7 +25,11 @@ export function VehicleGrid({
   const { t } = useI18n();
   const { state } = useStore();
   const { vehicles: live, ready } = useFleet();
-  const fleet = ready ? live : initialVehicles ?? live;
+  const deletedIds = useMemo(() => new Set(getDeletedVehicleIds()), [live, ready]);
+  const fleet = useMemo(() => {
+    const source = ready ? live : initialVehicles ?? live;
+    return source.filter((item) => !deletedIds.has(item.id));
+  }, [ready, live, initialVehicles, deletedIds]);
   const waiting = !ready && !initialVehicles;
   const [brand, setBrand] = useState("all");
 

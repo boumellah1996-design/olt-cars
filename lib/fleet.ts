@@ -7,6 +7,7 @@ import { uid } from "./utils";
 
 export const VEHICLES_KEY = "olt-vehicles";
 export const APP_STATE_KEY = "olt-app-state";
+export const DELETED_VEHICLES_KEY = "olt-vehicles-deleted";
 
 const VEHICLE_STATUSES: VehicleStatus[] = ["available", "rented", "reserved", "maintenance", "unavailable"];
 const FUELS: Fuel[] = ["essence", "diesel", "hybrid", "electric"];
@@ -16,7 +17,9 @@ const CHANNEL_NAME = "olt-fleet-sync";
 const EVENT_NAME = "olt-fleet-changed";
 const listeners = new Set<() => void>();
 let memory: Vehicle[] | null = null;
+let deletedMemory: string[] | null = null;
 let channel: BroadcastChannel | null | undefined;
+let syncingRemote = false;
 
 function isVehicleStatus(value: unknown): value is VehicleStatus {
   return typeof value === "string" && VEHICLE_STATUSES.includes(value as VehicleStatus);
@@ -70,10 +73,39 @@ function readJson<T>(key: string): T | null {
   }
 }
 
+function uniqueIds(ids: string[]) {
+  return Array.from(new Set(ids.filter(Boolean)));
+}
+
+function readDeletedIds(): string[] {
+  if (deletedMemory) return deletedMemory;
+  const stored = readJson<string[]>(DELETED_VEHICLES_KEY);
+  deletedMemory = Array.isArray(stored) ? uniqueIds(stored) : [];
+  return deletedMemory;
+}
+
+function persistDeletedIds(ids: string[]) {
+  deletedMemory = uniqueIds(ids);
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DELETED_VEHICLES_KEY, JSON.stringify(deletedMemory));
+  } catch {
+    // Memory still holds the deleted ids for this session.
+  }
+}
+
+function mergeDeletedIds(ids: string[]) {
+  const next = uniqueIds([...readDeletedIds(), ...ids]);
+  persistDeletedIds(next);
+  return next;
+}
+
 function asFleet(list: Vehicle[] | undefined) {
+  const deleted = new Set(readDeletedIds());
   return (list || [])
     .filter((item) => item?.id || item?.brand || item?.model)
-    .map((item) => normalizeVehicle(item));
+    .map((item) => normalizeVehicle(item))
+    .filter((item) => !deleted.has(item.id));
 }
 
 function readStoredFleet() {
@@ -111,7 +143,7 @@ function persistFleet(vehicles: Vehicle[]) {
 }
 
 function applyIncoming(vehicles: Vehicle[], persist = false) {
-  memory = vehicles.map((item) => normalizeVehicle(item));
+  memory = asFleet(vehicles);
   if (persist) persistFleet(memory);
   notify();
   return memory;
@@ -123,7 +155,8 @@ function getChannel() {
     try {
       channel = new BroadcastChannel(CHANNEL_NAME);
       channel.onmessage = (event) => {
-        if (Array.isArray(event.data?.vehicles)) applyIncoming(event.data.vehicles);
+        if (Array.isArray(event.data?.deletedIds)) mergeDeletedIds(event.data.deletedIds);
+        if (Array.isArray(event.data?.vehicles)) applyIncoming(event.data.vehicles, true);
       };
     } catch {
       channel = null;
@@ -134,9 +167,9 @@ function getChannel() {
 
 function broadcast(vehicles: Vehicle[]) {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: vehicles }));
+  window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: { vehicles, deletedIds: readDeletedIds() } }));
   try {
-    getChannel()?.postMessage({ vehicles });
+    getChannel()?.postMessage({ vehicles, deletedIds: readDeletedIds() });
   } catch {
     // ignore unsupported broadcast targets
   }
@@ -149,14 +182,22 @@ function bindGlobalSync() {
   syncBound = true;
   getChannel();
   window.addEventListener("storage", (event) => {
-    if (event.key !== VEHICLES_KEY && event.key !== APP_STATE_KEY) return;
+    if (
+      event.key !== VEHICLES_KEY &&
+      event.key !== APP_STATE_KEY &&
+      event.key !== DELETED_VEHICLES_KEY
+    ) {
+      return;
+    }
+    deletedMemory = null;
     memory = null;
     getFleet();
     notify();
   });
   window.addEventListener(EVENT_NAME, (event) => {
-    const list = (event as CustomEvent<Vehicle[]>).detail;
-    if (Array.isArray(list)) applyIncoming(list);
+    const detail = (event as CustomEvent<{ vehicles?: Vehicle[]; deletedIds?: string[] }>).detail;
+    if (Array.isArray(detail?.deletedIds)) mergeDeletedIds(detail.deletedIds);
+    if (Array.isArray(detail?.vehicles)) applyIncoming(detail.vehicles, true);
   });
   window.addEventListener("focus", () => {
     void pullRemoteFleet();
@@ -174,6 +215,10 @@ export function getFleet(): Vehicle[] {
   return memory;
 }
 
+export function getDeletedVehicleIds() {
+  return readDeletedIds();
+}
+
 export function setFleet(vehicles: Vehicle[]) {
   const next = applyIncoming(vehicles, true);
   broadcast(next);
@@ -188,7 +233,7 @@ function syncFleetToApi(vehicles: Vehicle[]) {
   void fetch("/api/vehicles", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(vehicles),
+    body: JSON.stringify({ vehicles, deletedIds: readDeletedIds() }),
     keepalive: true,
     ...FLEET_FETCH,
   }).catch(() => {
@@ -196,9 +241,29 @@ function syncFleetToApi(vehicles: Vehicle[]) {
   });
 }
 
+type RemoteFleetPayload = {
+  vehicles?: Vehicle[];
+  deletedIds?: string[];
+  initialized?: boolean;
+};
+
+function parseRemotePayload(payload: unknown): RemoteFleetPayload {
+  if (Array.isArray(payload)) return { vehicles: payload as Vehicle[], deletedIds: [], initialized: true };
+  if (payload && typeof payload === "object") return payload as RemoteFleetPayload;
+  return { vehicles: [], deletedIds: [], initialized: false };
+}
+
 export function hydrateFleet(vehicles: Vehicle[]) {
   if (!Array.isArray(vehicles)) return getFleet();
-  const next = applyIncoming(asFleet(vehicles), true);
+  // Local catalog wins over SSR/seed HTML so deletes are not resurrected on refresh.
+  const stored = readJson<Vehicle[]>(VEHICLES_KEY);
+  if (Array.isArray(stored)) {
+    applyIncoming(stored, false);
+    remoteHydrated = true;
+    notify();
+    return getFleet();
+  }
+  const next = applyIncoming(vehicles, true);
   remoteHydrated = true;
   notify();
   return next;
@@ -206,17 +271,34 @@ export function hydrateFleet(vehicles: Vehicle[]) {
 
 export async function pullRemoteFleet() {
   if (typeof window === "undefined") return getFleet();
+  if (syncingRemote) return getFleet();
+  syncingRemote = true;
   try {
     const response = await fetch("/api/vehicles", FLEET_FETCH);
     if (response.ok) {
-      const remote = (await response.json()) as Vehicle[];
-      if (Array.isArray(remote)) applyIncoming(asFleet(remote), true);
+      const remote = parseRemotePayload(await response.json());
+      if (Array.isArray(remote.deletedIds)) mergeDeletedIds(remote.deletedIds);
+
+      const remoteVehicles = asFleet(remote.vehicles);
+      const local = getFleet();
+
+      // Cold/empty server should not wipe a newer local fleet (common on Vercel).
+      if (remoteVehicles.length === 0 && local.length > 0) {
+        applyIncoming(local, true);
+      } else if (remote.initialized === false && local.length > 0 && remoteVehicles.length > 0) {
+        // Uninitialized seed response: keep local deletions and prefer local catalog.
+        applyIncoming(local.length ? local : remoteVehicles, true);
+      } else {
+        applyIncoming(remoteVehicles, true);
+      }
+      syncFleetToApi(getFleet());
     } else if (!memory) {
       applyIncoming(readStoredFleet(), false);
     }
   } catch {
     if (!memory) applyIncoming(readStoredFleet(), false);
   } finally {
+    syncingRemote = false;
     remoteHydrated = true;
     notify();
   }
@@ -224,12 +306,40 @@ export async function pullRemoteFleet() {
 }
 
 export function addToFleet(vehicle: Vehicle) {
-  const next = [normalizeVehicle(vehicle), ...getFleet().filter((item) => item.id !== vehicle.id)];
+  const normalized = normalizeVehicle(vehicle);
+  // Re-adding a car with the same id clears its tombstone.
+  persistDeletedIds(readDeletedIds().filter((id) => id !== normalized.id));
+  const next = [normalized, ...getFleet().filter((item) => item.id !== normalized.id)];
   return setFleet(next);
 }
 
 export function removeFromFleet(id: string) {
-  return setFleet(getFleet().filter((item) => item.id !== id));
+  mergeDeletedIds([id]);
+  const next = getFleet().filter((item) => item.id !== id);
+  const saved = applyIncoming(next, true);
+  broadcast(saved);
+
+  if (typeof window !== "undefined") {
+    void fetch(`/api/vehicles?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      keepalive: true,
+      ...FLEET_FETCH,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          syncFleetToApi(saved);
+          return;
+        }
+        const remote = parseRemotePayload(await response.json());
+        if (Array.isArray(remote.deletedIds)) mergeDeletedIds(remote.deletedIds);
+        if (Array.isArray(remote.vehicles)) applyIncoming(remote.vehicles, true);
+      })
+      .catch(() => {
+        syncFleetToApi(saved);
+      });
+  }
+
+  return saved;
 }
 
 export function updateFleet(updater: (current: Vehicle[]) => Vehicle[]) {

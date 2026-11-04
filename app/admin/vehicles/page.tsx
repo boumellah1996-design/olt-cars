@@ -3,13 +3,18 @@
 import { Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DataTable, StatusPill } from "@/components/admin/DataTable";
-import { removeFromFleet, useFleet } from "lib/fleet";
+import { getDeletedVehicleIds, removeFromFleet, useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
 import { formatDA } from "lib/utils";
+import { useMemo } from "react";
 
 export default function AdminVehiclesPage() {
   const { t, locale } = useI18n();
-  const { vehicles } = useFleet();
+  const { vehicles: live } = useFleet();
+  const vehicles = useMemo(() => {
+    const deleted = new Set(getDeletedVehicleIds());
+    return live.filter((item) => !deleted.has(item.id));
+  }, [live]);
   const tone: Record<string, string> = {
     available: "bg-emerald-50 text-emerald-700",
     rented: "bg-violet-50 text-violet-700",
