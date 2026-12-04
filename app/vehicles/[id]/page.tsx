@@ -8,9 +8,10 @@ export const revalidate = 0;
 export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
-export default function VehicleDetailPage({ params }: { params: { id: string } }) {
+export default async function VehicleDetailPage({ params }: { params: { id: string } }) {
   noStore();
   void headers();
-  const initialVehicle = listVehicles().find((item) => item.id === params.id) ?? null;
+  const vehicles = await listVehicles();
+  const initialVehicle = vehicles.find((item) => item.id === params.id) ?? null;
   return <VehicleDetailClient initialVehicle={initialVehicle} />;
 }

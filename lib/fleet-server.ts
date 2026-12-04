@@ -1,16 +1,25 @@
 import fs from "fs";
 import path from "path";
 import { initialState } from "./data";
+import { hasRemoteFleetStore, readRemoteFleet, writeRemoteFleet } from "./fleet-remote";
 import type { Vehicle } from "./types";
 
 export type FleetFile = {
   vehicles: Vehicle[];
   deletedIds: string[];
   initialized: boolean;
+  updatedAt: string;
+  revision: number;
 };
 
 const FILE = path.join(process.cwd(), "data", "vehicles.json");
-let memory: FleetFile | null = null;
+const TMP_FILE = path.join("/tmp", "olt-vehicles.json");
+
+type GlobalFleet = typeof globalThis & { __oltFleetMemory?: FleetFile };
+
+function globalMemory() {
+  return globalThis as GlobalFleet;
+}
 
 function uniqueIds(ids: string[]) {
   return Array.from(new Set(ids.filter(Boolean)));
@@ -21,7 +30,13 @@ function seedVehicles() {
 }
 
 function emptyFleet(): FleetFile {
-  return { vehicles: [], deletedIds: [], initialized: false };
+  return {
+    vehicles: [],
+    deletedIds: [],
+    initialized: false,
+    updatedAt: new Date(0).toISOString(),
+    revision: 0,
+  };
 }
 
 function normalizeFleet(input: Partial<FleetFile> | null | undefined): FleetFile {
@@ -29,12 +44,16 @@ function normalizeFleet(input: Partial<FleetFile> | null | undefined): FleetFile
   const deleted = new Set(deletedIds);
   const hasVehicles = Array.isArray(input?.vehicles);
   const initialized = Boolean(input?.initialized) || hasVehicles || deletedIds.length > 0;
+  const revision = Number(input?.revision) || 0;
+  const updatedAt = typeof input?.updatedAt === "string" ? input.updatedAt : new Date(0).toISOString();
 
   if (!initialized) {
     return {
       vehicles: seedVehicles().filter((item) => !deleted.has(item.id)),
       deletedIds,
       initialized: false,
+      updatedAt,
+      revision,
     };
   }
 
@@ -44,73 +63,112 @@ function normalizeFleet(input: Partial<FleetFile> | null | undefined): FleetFile
       .map((item) => ({ ...item })),
     deletedIds,
     initialized: true,
+    updatedAt,
+    revision,
   };
 }
 
-function readFile(): FleetFile {
-  if (memory) return memory;
+function readLocalFile(filePath: string): FleetFile | null {
   try {
-    const raw = fs.readFileSync(FILE, "utf8");
+    const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<FleetFile> | Vehicle[];
     if (Array.isArray(parsed)) {
-      memory = normalizeFleet({ vehicles: parsed, deletedIds: [], initialized: true });
-      return memory;
+      return normalizeFleet({ vehicles: parsed, deletedIds: [], initialized: true });
     }
-    memory = normalizeFleet(parsed as Partial<FleetFile>);
-    return memory;
+    return normalizeFleet(parsed as Partial<FleetFile>);
   } catch {
-    // First run or unreadable file.
+    return null;
   }
-  memory = emptyFleet();
-  return memory;
 }
 
-function writeFile(data: FleetFile) {
-  memory = normalizeFleet(data);
+function writeLocalFile(filePath: string, data: FleetFile) {
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(memory, null, 2), "utf8");
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf8");
+    return true;
   } catch {
-    // Serverless/read-only hosts keep the in-memory copy for this instance.
+    return false;
   }
-  return memory;
 }
 
-export function getFleetSnapshot(): FleetFile {
-  const current = readFile();
+function pickFreshest(candidates: Array<FleetFile | null | undefined>): FleetFile {
+  const list = candidates.filter(Boolean) as FleetFile[];
+  if (!list.length) return emptyFleet();
+  return list.reduce((best, item) => {
+    if (item.revision !== best.revision) return item.revision > best.revision ? item : best;
+    return item.updatedAt > best.updatedAt ? item : best;
+  });
+}
+
+async function loadFleet(): Promise<FleetFile> {
+  const g = globalMemory();
+  const remote = await readRemoteFleet();
+  const disk = readLocalFile(FILE);
+  const tmp = readLocalFile(TMP_FILE);
+  const freshest = pickFreshest([g.__oltFleetMemory, remote, disk, tmp]);
+  g.__oltFleetMemory = freshest.initialized ? freshest : normalizeFleet(freshest);
+  return g.__oltFleetMemory;
+}
+
+async function persistFleet(data: FleetFile): Promise<FleetFile> {
+  const next = normalizeFleet({
+    ...data,
+    initialized: true,
+    updatedAt: new Date().toISOString(),
+    revision: Math.max(1, Number(data.revision) || 0),
+  });
+  globalMemory().__oltFleetMemory = next;
+  writeLocalFile(FILE, next);
+  writeLocalFile(TMP_FILE, next);
+  await writeRemoteFleet(next);
+  return next;
+}
+
+export async function getFleetSnapshot(): Promise<FleetFile> {
+  const current = await loadFleet();
   if (!current.initialized) {
     return {
       vehicles: seedVehicles().filter((item) => !new Set(current.deletedIds).has(item.id)),
       deletedIds: current.deletedIds,
       initialized: false,
+      updatedAt: current.updatedAt,
+      revision: current.revision,
     };
   }
   return current;
 }
 
-export function listVehicles() {
-  return getFleetSnapshot().vehicles;
+export async function listVehicles() {
+  return (await getFleetSnapshot()).vehicles;
 }
 
-export function listDeletedIds() {
-  return getFleetSnapshot().deletedIds;
+export async function listDeletedIds() {
+  return (await getFleetSnapshot()).deletedIds;
 }
 
-export function replaceVehicles(vehicles: Vehicle[], deletedIds?: string[]) {
-  const current = readFile();
-  const nextDeleted = uniqueIds(deletedIds ?? current.deletedIds);
-  return writeFile({
+export async function replaceVehicles(vehicles: Vehicle[], deletedIds?: string[], revision?: number) {
+  const current = await loadFleet();
+  const nextRevision = Math.max((Number(revision) || 0) + 1, (current.revision || 0) + 1);
+  return persistFleet({
     vehicles,
-    deletedIds: nextDeleted,
+    deletedIds: uniqueIds(deletedIds ?? current.deletedIds),
     initialized: true,
+    updatedAt: new Date().toISOString(),
+    revision: nextRevision,
   });
 }
 
-export function deleteVehicle(id: string) {
-  const current = getFleetSnapshot();
-  return writeFile({
+export async function deleteVehicle(id: string) {
+  const current = await getFleetSnapshot();
+  return persistFleet({
     vehicles: current.vehicles.filter((item) => item.id !== id),
     deletedIds: uniqueIds([...current.deletedIds, id]),
     initialized: true,
+    updatedAt: new Date().toISOString(),
+    revision: (current.revision || 0) + 1,
   });
+}
+
+export function fleetStoreMode() {
+  return hasRemoteFleetStore() ? "remote" : "local";
 }

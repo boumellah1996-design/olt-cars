@@ -8,9 +8,9 @@ export const revalidate = 0;
 export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
-export default function HomePage() {
+export default async function HomePage() {
   noStore();
   void headers();
-  const initialVehicles = listVehicles();
+  const initialVehicles = await listVehicles();
   return <HomePageClient initialVehicles={initialVehicles} />;
 }

@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { deleteVehicle, getFleetSnapshot, replaceVehicles } from "lib/fleet-server";
+import { deleteVehicle, fleetStoreMode, getFleetSnapshot, replaceVehicles } from "lib/fleet-server";
+import { FALLBACK_VEHICLE_IMAGE } from "lib/images";
 import type { Vehicle } from "lib/types";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,8 @@ const NO_STORE = {
   "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
   "CDN-Cache-Control": "no-store",
   "Vercel-CDN-Cache-Control": "no-store",
+  "Pragma": "no-cache",
+  "Expires": "0",
 };
 
 function purgeVehicleCaches() {
@@ -22,8 +25,24 @@ function purgeVehicleCaches() {
   revalidatePath("/admin/vehicles", "layout");
 }
 
-export function GET() {
-  return NextResponse.json(getFleetSnapshot(), { headers: NO_STORE });
+function slimVehicle(item: Vehicle): Vehicle {
+  const image = item.image?.startsWith("data:") ? FALLBACK_VEHICLE_IMAGE : item.image || FALLBACK_VEHICLE_IMAGE;
+  const images = item.images
+    ?.map((src) => (src.startsWith("data:") ? FALLBACK_VEHICLE_IMAGE : src))
+    .filter((src, index, list) => list.indexOf(src) === index);
+  return {
+    ...item,
+    image,
+    images: images?.length ? images : undefined,
+  };
+}
+
+export async function GET() {
+  const snapshot = await getFleetSnapshot();
+  return NextResponse.json(
+    { ...snapshot, store: fleetStoreMode() },
+    { headers: NO_STORE },
+  );
 }
 
 export async function PUT(request: Request) {
@@ -46,13 +65,17 @@ export async function PUT(request: Request) {
   const deletedIds = Array.isArray((body as { deletedIds?: string[] })?.deletedIds)
     ? (body as { deletedIds: string[] }).deletedIds
     : undefined;
+  const revision = Number((body as { revision?: number })?.revision) || undefined;
 
-  const saved = replaceVehicles(
-    vehicles.filter((item) => item && typeof item.id === "string" && item.brand && item.model),
+  const saved = await replaceVehicles(
+    vehicles
+      .filter((item) => item && typeof item.id === "string" && item.brand && item.model)
+      .map(slimVehicle),
     deletedIds,
+    revision,
   );
   purgeVehicleCaches();
-  return NextResponse.json(saved, { headers: NO_STORE });
+  return NextResponse.json({ ...saved, store: fleetStoreMode() }, { headers: NO_STORE });
 }
 
 export async function DELETE(request: Request) {
@@ -60,7 +83,7 @@ export async function DELETE(request: Request) {
   if (!id) {
     return NextResponse.json({ error: "Missing vehicle id" }, { status: 400, headers: NO_STORE });
   }
-  const saved = deleteVehicle(id);
+  const saved = await deleteVehicle(id);
   purgeVehicleCaches();
-  return NextResponse.json(saved, { headers: NO_STORE });
+  return NextResponse.json({ ...saved, store: fleetStoreMode() }, { headers: NO_STORE });
 }
