@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { VehicleCard } from "@/components/frontend/VehicleCard";
 import { brandKey, getDeletedVehicleIds, useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
+import { busyPeriodsFor, conflictsWith } from "lib/availability";
+import { useStore } from "lib/store";
 import type { Vehicle } from "lib/types";
 import { cn } from "lib/utils";
 
@@ -21,6 +23,7 @@ export function VehicleGrid({
   initialVehicles?: Vehicle[];
 }) {
   const { t } = useI18n();
+  const { state } = useStore();
   const { vehicles: live, ready } = useFleet();
   const deletedIds = useMemo(() => new Set(getDeletedVehicleIds()), [live, ready]);
   const fleet = useMemo(() => {
@@ -42,9 +45,14 @@ export function VehicleGrid({
   const vehicles = useMemo(() => {
     return fleet.filter((vehicle) => {
       if (brand !== "all" && brandKey(vehicle.brand) !== brandKey(brand)) return false;
+      // A car already booked for the searched dates is not shown at all.
+      if (startAt && endAt) {
+        const periods = busyPeriodsFor(vehicle.id, state.reservations, state.rentals);
+        if (conflictsWith(startAt, endAt, periods)) return false;
+      }
       return true;
     });
-  }, [fleet, brand]);
+  }, [fleet, brand, startAt, endAt, state.reservations, state.rentals]);
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-16">
