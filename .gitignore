@@ -9,3 +9,5 @@ data/visits.json
 data/vehicles.json
 .vercel
 .env*
+
+tsconfig.tsbuildinfo
