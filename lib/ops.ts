@@ -177,6 +177,23 @@ export function pushActivity(
   return { ...state, activities: [activity, ...state.activities] };
 }
 
+// Sends a new booking to the shared server store. "conflict" means someone else already holds those dates.
+export async function submitReservation(reservation: Reservation): Promise<"ok" | "conflict" | "offline"> {
+  if (typeof window === "undefined") return "offline";
+  try {
+    const response = await fetch("/api/reservations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(reservation),
+      cache: "no-store",
+    });
+    if (response.status === 409) return "conflict";
+    return response.ok ? "ok" : "offline";
+  } catch {
+    return "offline";
+  }
+}
+
 export function syncReservationToApi(reservation: Reservation, method: "POST" | "PATCH" = "POST") {
   if (typeof window === "undefined") return;
   const url = method === "POST" ? "/api/reservations" : `/api/reservations/${reservation.id}`;

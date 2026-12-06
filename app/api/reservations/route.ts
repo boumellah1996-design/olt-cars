@@ -1,21 +1,21 @@
 import { NextResponse } from "next/server";
-import { listReservations, upsertReservation } from "lib/ops-server";
+import { createReservationIfFree, listReservations } from "lib/ops-server";
 import type { Reservation } from "lib/types";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const fetchCache = "force-no-store";
 
-export function GET() {
-  return NextResponse.json(listReservations(), {
-    headers: { "Cache-Control": "no-store" },
-  });
+const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" };
+
+export async function GET() {
+  return NextResponse.json(await listReservations(), { headers: NO_STORE });
 }
 
 export async function POST(request: Request) {
   const body = (await request.json()) as Partial<Reservation>;
   if (!body?.id || !body.code || !body.vehicleId) {
-    return NextResponse.json({ error: "Invalid reservation" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid reservation" }, { status: 400, headers: NO_STORE });
   }
   const reservation: Reservation = {
     id: String(body.id),
@@ -32,5 +32,10 @@ export async function POST(request: Request) {
     total: Number(body.total) || 0,
     createdAt: String(body.createdAt || new Date().toISOString()),
   };
-  return NextResponse.json(upsertReservation(reservation), { status: 201 });
+  const saved = await createReservationIfFree(reservation);
+  if (!saved) {
+    // Someone else already holds this car for those dates.
+    return NextResponse.json({ error: "conflict" }, { status: 409, headers: NO_STORE });
+  }
+  return NextResponse.json(saved, { status: 201, headers: NO_STORE });
 }

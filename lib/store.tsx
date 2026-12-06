@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { addToFleet, getFleet, normalizeVehicle, updateFleet, useFleet } from "./fleet";
-import { getOps, patchOps, pullRemoteReservations, pushActivity, syncReservationToApi, useOps } from "./ops";
+import { getOps, patchOps, pullRemoteReservations, pushActivity, submitReservation, syncReservationToApi, useOps } from "./ops";
 import type {
   AppState,
   CashMovement,
@@ -34,7 +34,7 @@ type StoreContextValue = {
     location: string;
     startAt: string;
     endAt: string;
-  }) => Reservation;
+  }) => Promise<Reservation | null>;
   confirmReservation: (id: string) => void;
   cancelReservation: (id: string) => void;
   convertReservation: (id: string) => void;
@@ -126,7 +126,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         window.localStorage.removeItem(AUTH_KEY);
         setIsAdmin(false);
       },
-      createReservation: (payload) => {
+      createReservation: async (payload) => {
         const vehicle = getFleet().find((v) => v.id === payload.vehicleId);
         const days = daysBetween(payload.startAt, payload.endAt);
         const reservation: Reservation = {
@@ -137,6 +137,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           total: (vehicle?.pricePerDay ?? 0) * days,
           createdAt: new Date().toISOString(),
         };
+        // The shared server decides first; a clash means nothing is saved.
+        const outcome = await submitReservation(reservation);
+        if (outcome === "conflict") return null;
         updateFleet((current) =>
           current.map((v) =>
             v.id === payload.vehicleId && v.status === "available" ? { ...v, status: "reserved" as const } : v,
@@ -151,7 +154,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             `${payload.clientName} · ${vehicle?.brand} ${vehicle?.model}`,
           ),
         );
-        syncReservationToApi(reservation);
         return reservation;
       },
       confirmReservation: (id) => {

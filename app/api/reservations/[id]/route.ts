@@ -9,8 +9,8 @@ export const fetchCache = "force-no-store";
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   const body = (await request.json()) as Partial<Reservation>;
   const updated = body.id
-    ? upsertReservation({ ...(body as Reservation), id: params.id })
-    : patchReservation(params.id, body);
+    ? await upsertReservation({ ...(body as Reservation), id: params.id })
+    : await patchReservation(params.id, body);
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(updated);
 }

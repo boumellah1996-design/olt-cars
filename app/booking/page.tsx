@@ -8,6 +8,7 @@ import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
 import { busyPeriodsFor, conflictsWith } from "lib/availability";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
+import { pullRemoteReservations } from "lib/ops";
 import { useStore } from "lib/store";
 import type { PickupType } from "lib/types";
 import { daysBetween, formatDA, hasMinimumRental } from "lib/utils";
@@ -26,6 +27,8 @@ function BookingContent() {
   const [email, setEmail] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const [pickingDates, setPickingDates] = useState(false);
+  const [conflictNow, setConflictNow] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   if (!vehicle) {
     return (
@@ -41,14 +44,17 @@ function BookingContent() {
   const busyPeriods = busyPeriodsFor(vehicle.id, state.reservations, state.rentals);
   const hasDates = hasMinimumRental(startAt, endAt);
   // Once this visitor has booked, show the success screen instead of their own new booking as a clash.
-  const clash = !done && hasDates && conflictsWith(startAt, endAt, busyPeriods);
+  const clash = !done && hasDates && (conflictNow || conflictsWith(startAt, endAt, busyPeriods));
   const days = hasDates ? daysBetween(startAt, endAt) : 0;
   const total = vehicle.pricePerDay * days;
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (clash) return;
-    const reservation = createReservation({
+    if (clash || submitting) return;
+    setSubmitting(true);
+    // Refresh the shared bookings first so the server check runs against the latest list.
+    await pullRemoteReservations();
+    const reservation = await createReservation({
       clientName: name,
       clientPhone: phone,
       clientEmail: email,
@@ -58,6 +64,11 @@ function BookingContent() {
       startAt: startAt || new Date().toISOString(),
       endAt: endAt || new Date(Date.now() + 86400000).toISOString(),
     });
+    setSubmitting(false);
+    if (!reservation) {
+      setConflictNow(true);
+      return;
+    }
     setDone(reservation.code);
   }
 
@@ -112,7 +123,7 @@ function BookingContent() {
               <input required value={name} onChange={(e) => setName(e.target.value)} placeholder={t.booking.name} className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950" />
               <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.booking.phone} className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950" />
               <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.booking.email} className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950" />
-              <button type="submit" className="h-12 rounded-full bg-zinc-950 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950">
+              <button type="submit" disabled={submitting} className="h-12 rounded-full bg-zinc-950 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950">
                 {t.booking.confirm}
               </button>
             </form>
