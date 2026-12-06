@@ -127,13 +127,17 @@ function asFleet(list: Vehicle[] | undefined) {
     .filter((item) => !deleted.has(item.id));
 }
 
-function keepPhotos(vehicle: Vehicle, galleryLimit = 4): Vehicle {
-  const gallery = (vehicle.images || []).filter((src) => typeof src === "string" && src.length > 0).slice(0, galleryLimit);
-  const image = vehicle.image || gallery[0] || FALLBACK_VEHICLE_IMAGE;
+function usablePhoto(src: string | undefined) {
+  return typeof src === "string" && src.length > 0 && src.length <= 120000 ? src : "";
+}
+
+function keepPhotos(vehicle: Vehicle, galleryLimit = 3): Vehicle {
+  const gallery = (vehicle.images || []).map((src) => usablePhoto(src)).filter(Boolean).slice(0, galleryLimit);
+  const image = usablePhoto(vehicle.image) || gallery[0] || FALLBACK_VEHICLE_IMAGE;
   return {
     ...vehicle,
     image,
-    images: gallery.length ? gallery : image && image !== FALLBACK_VEHICLE_IMAGE ? [image] : undefined,
+    images: gallery.length ? gallery : undefined,
   };
 }
 
@@ -287,7 +291,6 @@ async function syncFleetToApi(vehicles: Vehicle[]) {
         deletedIds: readDeletedIds(),
         revision: localRevision,
       }),
-      keepalive: true,
       ...FLEET_FETCH,
     });
     if (!response.ok) return false;

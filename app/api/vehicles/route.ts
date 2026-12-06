@@ -25,9 +25,15 @@ function purgeVehicleCaches() {
   revalidatePath("/admin/vehicles", "layout");
 }
 
+const MAX_IMAGE_CHARS = 120000;
+
+function usableImage(src: string | undefined) {
+  return typeof src === "string" && src.length > 0 && src.length <= MAX_IMAGE_CHARS ? src : "";
+}
+
 function slimVehicle(item: Vehicle): Vehicle {
-  const gallery = (item.images || []).filter((src) => typeof src === "string" && src.length > 0).slice(0, 4);
-  const image = item.image || gallery[0] || FALLBACK_VEHICLE_IMAGE;
+  const gallery = (item.images || []).map((src) => usableImage(src)).filter(Boolean).slice(0, 3);
+  const image = usableImage(item.image) || gallery[0] || FALLBACK_VEHICLE_IMAGE;
   return {
     ...item,
     image,

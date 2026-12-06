@@ -19,20 +19,35 @@ function loadImage(src: string) {
   });
 }
 
-export async function compressImageFile(file: File, maxSize = 960, quality = 0.72) {
+function drawJpeg(image: HTMLImageElement, maxSize: number, quality: number) {
+  const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return "";
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+export async function compressImageFile(file: File) {
   const dataUrl = await readFile(file);
   try {
     const image = await loadImage(dataUrl);
-    const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.width * scale));
-    canvas.height = Math.max(1, Math.round(image.height * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return dataUrl;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", quality);
+    let maxSize = 720;
+    let quality = 0.62;
+    let result = dataUrl;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const next = drawJpeg(image, maxSize, quality);
+      if (!next) break;
+      result = next;
+      if (result.length <= 90000) return result;
+      maxSize = Math.round(maxSize * 0.75);
+      quality = Math.max(0.35, quality - 0.1);
+    }
+    return result;
   } catch {
     return dataUrl;
   }

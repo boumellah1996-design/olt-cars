@@ -148,10 +148,17 @@ export async function listDeletedIds() {
 
 export async function replaceVehicles(vehicles: Vehicle[], deletedIds?: string[], revision?: number) {
   const current = await loadFleet();
+  const nextDeleted = uniqueIds(deletedIds ?? current.deletedIds);
+  const deleted = new Set(nextDeleted);
+  let nextVehicles = vehicles.filter((item) => item?.id && !deleted.has(item.id));
+  if (!nextVehicles.length) {
+    const kept = current.vehicles.filter((item) => item?.id && !deleted.has(item.id));
+    if (kept.length) nextVehicles = kept;
+  }
   const nextRevision = Math.max((Number(revision) || 0) + 1, (current.revision || 0) + 1);
   return persistFleet({
-    vehicles,
-    deletedIds: uniqueIds(deletedIds ?? current.deletedIds),
+    vehicles: nextVehicles,
+    deletedIds: nextDeleted,
     initialized: true,
     updatedAt: new Date().toISOString(),
     revision: nextRevision,
