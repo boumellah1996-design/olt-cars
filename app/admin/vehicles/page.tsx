@@ -1,16 +1,19 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DataTable, StatusPill } from "@/components/admin/DataTable";
+import { EditVehicleModal } from "@/components/admin/EditVehicleModal";
+import type { Vehicle } from "lib/types";
 import { getDeletedVehicleIds, removeFromFleet, useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
 import { formatDA } from "lib/utils";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 export default function AdminVehiclesPage() {
   const { t, locale } = useI18n();
   const { vehicles: live } = useFleet();
+  const [editing, setEditing] = useState<Vehicle | null>(null);
   const vehicles = useMemo(() => {
     const deleted = new Set(getDeletedVehicleIds());
     return live.filter((item) => !deleted.has(item.id));
@@ -40,17 +43,27 @@ export default function AdminVehiclesPage() {
           formatDA(item.pricePerDay, locale),
           item.price7Days ? formatDA(item.price7Days, locale) : "—",
           <StatusPill key={item.id} label={t.status[item.status]} tone={tone[item.status]} />,
-          <button
-            key={`${item.id}-delete`}
-            type="button"
-            onClick={() => onDelete(item.id, `${item.brand} ${item.model}`)}
-            className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
-          >
-            <Trash2 size={14} />
-            {t.actions.delete}
-          </button>,
+          <div key={`${item.id}-actions`} className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setEditing(item)}
+              className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-800 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+            >
+              <Pencil size={14} />
+              {t.actions.edit}
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(item.id, `${item.brand} ${item.model}`)}
+              className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
+            >
+              <Trash2 size={14} />
+              {t.actions.delete}
+            </button>
+          </div>,
         ])}
       />
+      {editing ? <EditVehicleModal key={editing.id} vehicle={editing} onClose={() => setEditing(null)} /> : null}
     </AdminShell>
   );
 }

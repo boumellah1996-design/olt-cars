@@ -93,6 +93,14 @@ export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicl
                 <p className="text-zinc-500">{t.catalog.year}</p>
                 <p className="font-semibold">{vehicle.year}</p>
               </div>
+              <div>
+                <p className="text-zinc-500">{t.table.color}</p>
+                <p className="font-semibold">{vehicle.color}</p>
+              </div>
+              <div>
+                <p className="text-zinc-500">{t.table.fuelType}</p>
+                <p className="font-semibold">{t.fuel[vehicle.fuel]}</p>
+              </div>
             </div>
             <Link
               href={`/booking?vehicle=${vehicle.id}&${query}`}

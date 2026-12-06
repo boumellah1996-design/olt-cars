@@ -183,6 +183,11 @@ const dictionary = {
       severity: "Gravité",
       expires: "Expiration",
       license: "Permis",
+      year: "Année",
+      seats: "Places",
+      gearbox: "Boîte de vitesses",
+      fuelType: "Carburant",
+      color: "Couleur",
     },
     status: {
       available: "Disponible",
@@ -212,6 +217,8 @@ const dictionary = {
       back: "Retour",
       delete: "Supprimer",
       deleteConfirm: "Supprimer ce véhicule du catalogue ?",
+      edit: "Modifier",
+      editVehicle: "Modifier le véhicule",
     },
     login: {
       title: "Connexion administration",
@@ -406,6 +413,11 @@ const dictionary = {
       severity: "الخطورة",
       expires: "الانتهاء",
       license: "رخصة السياقة",
+      year: "السنة",
+      seats: "عدد المقاعد",
+      gearbox: "ناقل الحركة",
+      fuelType: "الوقود",
+      color: "اللون",
     },
     status: {
       available: "متاحة",
@@ -435,6 +447,8 @@ const dictionary = {
       back: "رجوع",
       delete: "حذف",
       deleteConfirm: "حذف هذه المركبة من الكتالوج؟",
+      edit: "تعديل",
+      editVehicle: "تعديل المركبة",
     },
     login: {
       title: "دخول الإدارة",
@@ -629,6 +643,11 @@ const dictionary = {
       severity: "Severity",
       expires: "Expiry",
       license: "License",
+      year: "Year",
+      seats: "Seats",
+      gearbox: "Gearbox",
+      fuelType: "Fuel",
+      color: "Color",
     },
     status: {
       available: "Available",
@@ -658,6 +677,8 @@ const dictionary = {
       back: "Back",
       delete: "Delete",
       deleteConfirm: "Delete this vehicle from the catalog?",
+      edit: "Edit",
+      editVehicle: "Edit vehicle",
     },
     login: {
       title: "Admin sign in",
@@ -852,6 +873,11 @@ const dictionary = {
       severity: "Gravedad",
       expires: "Caducidad",
       license: "Permiso",
+      year: "Año",
+      seats: "Plazas",
+      gearbox: "Caja de cambios",
+      fuelType: "Combustible",
+      color: "Color",
     },
     status: {
       available: "Disponible",
@@ -881,6 +907,8 @@ const dictionary = {
       back: "Volver",
       delete: "Eliminar",
       deleteConfirm: "¿Eliminar este vehículo del catálogo?",
+      edit: "Editar",
+      editVehicle: "Editar vehículo",
     },
     login: {
       title: "Acceso de administración",

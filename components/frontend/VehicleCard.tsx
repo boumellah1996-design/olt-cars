@@ -51,9 +51,13 @@ export function VehicleCard({
                 {t.fuel[vehicle.fuel] ?? vehicle.fuel}
               </span>
             </div>
+            <p className="mt-3 text-xs text-zinc-300">
+              {t.catalog.year} {vehicle.year} · {vehicle.seats} {t.catalog.seats}
+              {vehicle.color ? ` · ${vehicle.color}` : ""}
+            </p>
           </div>
           <p className="mt-6 text-xs text-zinc-400">
-            {startAt && endAt ? `${vehicle.seats} ${t.catalog.seats} · ${vehicle.year}` : t.catalog.chooseDates}
+            {startAt && endAt ? "" : t.catalog.chooseDates}
           </p>
         </div>
         <div className="relative min-h-[220px] overflow-hidden bg-zinc-800">
