@@ -4,11 +4,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useState } from "react";
 import { PageBackRow } from "@/components/frontend/BackButton";
 import { PublicLayout } from "@/components/frontend/PublicLayout";
+import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
 import { useStore } from "lib/store";
 import type { PickupType } from "lib/types";
-import { daysBetween, formatDA } from "lib/utils";
+import { daysBetween, formatDA, hasMinimumRental } from "lib/utils";
 
 function BookingContent() {
   const params = useSearchParams();
@@ -23,6 +24,7 @@ function BookingContent() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  const [pickingDates, setPickingDates] = useState(false);
 
   if (!vehicle) {
     return (
@@ -35,7 +37,8 @@ function BookingContent() {
     );
   }
 
-  const days = startAt && endAt ? daysBetween(startAt, endAt) : 1;
+  const hasDates = hasMinimumRental(startAt, endAt);
+  const days = hasDates ? daysBetween(startAt, endAt) : 0;
   const total = vehicle.pricePerDay * days;
 
   function onSubmit(event: FormEvent) {
@@ -60,10 +63,30 @@ function BookingContent() {
           <PageBackRow />
           <h1 className="text-3xl font-black">{t.booking.title}</h1>
           <p className="mt-2 text-zinc-500">
-            {vehicle.brand} {vehicle.model} · {formatDA(total, locale)}
+            {vehicle.brand} {vehicle.model}
+            {hasDates ? ` · ${formatDA(total, locale)}` : ""}
           </p>
 
-          {done ? (
+          {!hasDates ? (
+            <div className="mt-8 rounded-2xl bg-zinc-50 p-6 dark:bg-zinc-800">
+              <p className="font-semibold">{t.catalog.selectDateFirst}</p>
+              <button
+                type="button"
+                onClick={() => setPickingDates(true)}
+                className="btn-cta mt-4 px-5 py-2 text-sm"
+              >
+                {t.catalog.chooseDates}
+              </button>
+              {pickingDates ? (
+                <RentalDatesModal
+                  vehicleId={vehicle.id}
+                  pickupType={(params.get("type") || "agency") as PickupType}
+                  location={params.get("location") || ""}
+                  onClose={() => setPickingDates(false)}
+                />
+              ) : null}
+            </div>
+          ) : done ? (
             <div className="mt-8 rounded-2xl bg-zinc-50 p-6 dark:bg-zinc-800">
               <p className="text-lg font-semibold">{t.booking.success}</p>
               <p className="mt-2 text-sm text-zinc-500">{t.booking.code}</p>

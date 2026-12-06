@@ -73,6 +73,7 @@ export function RentalDatesModal({
           </button>
         </div>
         <p className="text-sm text-zinc-500">{t.catalog.minDaysNote.replace("{days}", days)}</p>
+        {!complete ? <p className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">{t.catalog.selectDateFirst}</p> : null}
 
         <DateRangePicker
           inline
