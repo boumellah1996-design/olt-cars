@@ -203,8 +203,15 @@ export async function pullRemoteReservations() {
       let changed = false;
       for (const item of remote) {
         if (!item?.id) continue;
-        if (!byId.has(item.id)) {
-          byId.set(item.id, item);
+        const existing = byId.get(item.id);
+        // Server copy is authoritative: a cancelled or edited booking must free or hold its dates here too.
+        if (
+          !existing ||
+          existing.status !== item.status ||
+          existing.startAt !== item.startAt ||
+          existing.endAt !== item.endAt
+        ) {
+          byId.set(item.id, { ...existing, ...item });
           changed = true;
         }
       }

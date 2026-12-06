@@ -6,17 +6,22 @@ import { X } from "lucide-react";
 import { DateRangePicker } from "@/components/frontend/DateRangePicker";
 import { useI18n } from "lib/i18n";
 import type { PickupType } from "lib/types";
+import { conflictsWith, type BusyPeriod } from "lib/availability";
 import { hasMinimumRental, MIN_RENTAL_DAYS } from "lib/utils";
 
 export function RentalDatesModal({
   vehicleId,
   pickupType,
   location,
+  busy = [],
+  notice,
   onClose,
 }: {
   vehicleId: string;
   pickupType: PickupType;
   location: string;
+  busy?: BusyPeriod[];
+  notice?: string;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -33,7 +38,8 @@ export function RentalDatesModal({
   }, [onClose]);
 
   const complete = Boolean(startAt && endAt);
-  const valid = complete && hasMinimumRental(startAt, endAt);
+  const clashes = complete && conflictsWith(startAt, endAt, busy);
+  const valid = complete && hasMinimumRental(startAt, endAt) && !clashes;
   const days = String(MIN_RENTAL_DAYS);
 
   function onContinue() {
@@ -73,19 +79,29 @@ export function RentalDatesModal({
           </button>
         </div>
         <p className="text-sm text-zinc-500">{t.catalog.minDaysNote.replace("{days}", days)}</p>
+        {notice ? (
+          <p className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+            {notice}
+          </p>
+        ) : null}
         {!complete ? <p className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">{t.catalog.selectDateFirst}</p> : null}
 
         <DateRangePicker
           inline
           startAt={startAt}
           endAt={endAt}
+          busy={busy}
           onChange={(start, end) => {
             setStartAt(start);
             setEndAt(end);
           }}
         />
 
-        {complete && !valid ? (
+        {clashes ? (
+          <p className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+            {t.catalog.busyDates}
+          </p>
+        ) : complete && !hasMinimumRental(startAt, endAt) ? (
           <p className="mt-4 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
             {t.catalog.minDaysError.replace("{days}", days)}
           </p>

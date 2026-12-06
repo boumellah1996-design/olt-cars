@@ -4,9 +4,7 @@ import { useMemo, useState } from "react";
 import { VehicleCard } from "@/components/frontend/VehicleCard";
 import { brandKey, getDeletedVehicleIds, useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
-import { useStore } from "lib/store";
 import type { Vehicle } from "lib/types";
-import { overlaps } from "lib/utils";
 import { cn } from "lib/utils";
 
 export function VehicleGrid({
@@ -23,7 +21,6 @@ export function VehicleGrid({
   initialVehicles?: Vehicle[];
 }) {
   const { t } = useI18n();
-  const { state } = useStore();
   const { vehicles: live, ready } = useFleet();
   const deletedIds = useMemo(() => new Set(getDeletedVehicleIds()), [live, ready]);
   const fleet = useMemo(() => {
@@ -45,20 +42,9 @@ export function VehicleGrid({
   const vehicles = useMemo(() => {
     return fleet.filter((vehicle) => {
       if (brand !== "all" && brandKey(vehicle.brand) !== brandKey(brand)) return false;
-      if (startAt && endAt) {
-        const busy = [...state.reservations, ...state.rentals].some((item) => {
-          const active =
-            item.status === "pending" ||
-            item.status === "confirmed" ||
-            item.status === "active" ||
-            item.status === "late";
-          return active && item.vehicleId === vehicle.id && overlaps(startAt, endAt, item.startAt, item.endAt);
-        });
-        if (busy) return false;
-      }
       return true;
     });
-  }, [fleet, state.reservations, state.rentals, brand, startAt, endAt]);
+  }, [fleet, brand]);
 
   return (
     <section className="mx-auto max-w-6xl px-4 py-16">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "lib/i18n";
 import type { Locale } from "lib/types";
+import { dayIsBusy, type BusyPeriod } from "lib/availability";
 import { cn, hasMinimumRental, MIN_RENTAL_DAYS } from "lib/utils";
 
 const LOCALE_TAG: Record<Locale, string> = {
@@ -55,6 +56,12 @@ function monthCells(year: number, month: number) {
   return cells;
 }
 
+function addOneDay(ymd: string) {
+  const [year, month, day] = ymd.split("-").map(Number);
+  const next = new Date(year, month - 1, day + 1);
+  return toYmd(next.getFullYear(), next.getMonth(), next.getDate());
+}
+
 function formatTrigger(value: string, locale: Locale, placeholder: string) {
   if (!value) return placeholder;
   const date = new Date(value);
@@ -73,11 +80,13 @@ export function DateRangePicker({
   endAt,
   onChange,
   inline = false,
+  busy = [],
 }: {
   startAt: string;
   endAt: string;
   onChange: (startAt: string, endAt: string) => void;
   inline?: boolean;
+  busy?: BusyPeriod[];
 }) {
   const { t, locale } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -147,13 +156,25 @@ export function DateRangePicker({
     setView({ year: Number(anchor.slice(0, 4)), month: Number(anchor.slice(5, 7)) - 1 });
   }
 
+  // True if any day from the chosen start through `ymd` is already booked.
+  function rangeHitsBusy(fromYmd: string, throughYmd: string) {
+    let cursor = fromYmd;
+    while (cursor <= throughYmd) {
+      if (dayIsBusy(cursor, busy)) return true;
+      cursor = addOneDay(cursor);
+    }
+    return false;
+  }
+
   function dayState(ymd: string) {
     const isStart = Boolean(startDate && ymd === startDate);
     const isEnd = Boolean(previewEnd && ymd === previewEnd && startDate);
     const inRange = Boolean(startDate && previewEnd && ymd > startDate && ymd < previewEnd);
     const choosingEnd = Boolean(startDate && !endDate);
-    const tooShort = choosingEnd && ymd >= startDate && tooShortEnd(ymd);
-    return { isStart, isEnd, inRange, tooShort, disabled: ymd < today || tooShort };
+    const afterStart = choosingEnd && ymd >= startDate;
+    const tooShort = afterStart && tooShortEnd(ymd);
+    const blocked = dayIsBusy(ymd, busy) || (afterStart && rangeHitsBusy(startDate, ymd));
+    return { isStart, isEnd, inRange, tooShort, blocked, disabled: ymd < today || tooShort || blocked };
   }
 
   function Month({ year, month }: { year: number; month: number }) {
@@ -174,20 +195,27 @@ export function DateRangePicker({
           {monthCells(year, month).map((day, index) => {
             if (!day) return <div key={`empty-${year}-${month}-${index}`} className="h-10" />;
             const ymd = toYmd(year, month, day);
-            const { isStart, isEnd, inRange, disabled, tooShort } = dayState(ymd);
+            const { isStart, isEnd, inRange, disabled, tooShort, blocked } = dayState(ymd);
             return (
               <button
                 key={ymd}
                 type="button"
                 disabled={disabled}
-                title={tooShort ? t.catalog.minDaysNote.replace("{days}", String(MIN_RENTAL_DAYS)) : undefined}
+                title={
+                  blocked
+                    ? t.catalog.busyDay
+                    : tooShort
+                      ? t.catalog.minDaysNote.replace("{days}", String(MIN_RENTAL_DAYS))
+                      : undefined
+                }
                 onMouseEnter={() => setHovered(ymd)}
                 onFocus={() => setHovered(ymd)}
                 onClick={() => selectDay(ymd)}
                 className={cn(
                   "relative h-10 text-sm transition",
                   disabled && "cursor-not-allowed text-zinc-300 dark:text-zinc-600",
-                  tooShort && "line-through",
+                  (tooShort || blocked) && "line-through",
+                  blocked && "bg-rose-50 text-rose-400 dark:bg-rose-950/40 dark:text-rose-400",
                   !disabled && !isStart && !isEnd && !inRange && "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800",
                   inRange && "bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-white",
                   (isStart || isEnd) && "z-[1] bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950",

@@ -5,6 +5,7 @@ import { FormEvent, Suspense, useState } from "react";
 import { PageBackRow } from "@/components/frontend/BackButton";
 import { PublicLayout } from "@/components/frontend/PublicLayout";
 import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
+import { busyPeriodsFor, conflictsWith } from "lib/availability";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
 import { useStore } from "lib/store";
@@ -15,7 +16,7 @@ function BookingContent() {
   const params = useSearchParams();
   const router = useRouter();
   const { t, locale } = useI18n();
-  const { createReservation } = useStore();
+  const { createReservation, state } = useStore();
   const { vehicles } = useFleet();
   const vehicle = vehicles.find((item) => item.id === params.get("vehicle"));
   const startAt = params.get("start") || "";
@@ -37,12 +38,16 @@ function BookingContent() {
     );
   }
 
+  const busyPeriods = busyPeriodsFor(vehicle.id, state.reservations, state.rentals);
   const hasDates = hasMinimumRental(startAt, endAt);
+  // Once this visitor has booked, show the success screen instead of their own new booking as a clash.
+  const clash = !done && hasDates && conflictsWith(startAt, endAt, busyPeriods);
   const days = hasDates ? daysBetween(startAt, endAt) : 0;
   const total = vehicle.pricePerDay * days;
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (clash) return;
     const reservation = createReservation({
       clientName: name,
       clientPhone: phone,
@@ -67,21 +72,24 @@ function BookingContent() {
             {hasDates ? ` · ${formatDA(total, locale)}` : ""}
           </p>
 
-          {!hasDates ? (
+          {!hasDates || clash ? (
             <div className="mt-8 rounded-2xl bg-zinc-50 p-6 dark:bg-zinc-800">
-              <p className="font-semibold">{t.catalog.selectDateFirst}</p>
+              <p className={clash ? "font-semibold text-rose-600 dark:text-rose-400" : "font-semibold"}>
+                {clash ? t.catalog.busyDates : t.catalog.selectDateFirst}
+              </p>
               <button
                 type="button"
                 onClick={() => setPickingDates(true)}
                 className="btn-cta mt-4 px-5 py-2 text-sm"
               >
-                {t.catalog.chooseDates}
+                {clash ? t.catalog.chooseOtherDates : t.catalog.chooseDates}
               </button>
               {pickingDates ? (
                 <RentalDatesModal
                   vehicleId={vehicle.id}
                   pickupType={(params.get("type") || "agency") as PickupType}
                   location={params.get("location") || ""}
+                  busy={busyPeriods}
                   onClose={() => setPickingDates(false)}
                 />
               ) : null}

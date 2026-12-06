@@ -7,8 +7,10 @@ import { Fuel, Gauge, Users } from "lucide-react";
 import { PageBackRow } from "@/components/frontend/BackButton";
 import { PublicLayout } from "@/components/frontend/PublicLayout";
 import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
+import { busyPeriodsFor, conflictsWith, isOffMarket } from "lib/availability";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
+import { useStore } from "lib/store";
 import type { PickupType, Vehicle } from "lib/types";
 import { formatDA } from "lib/utils";
 
@@ -18,6 +20,7 @@ export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicl
   const { vehicles, ready } = useFleet();
   const { t, locale } = useI18n();
   const [picking, setPicking] = useState(false);
+  const { state } = useStore();
   const vehicle = vehicles.find((item) => item.id === id) ?? (!ready ? initialVehicle : null);
 
   if (!ready && !vehicle) {
@@ -42,6 +45,13 @@ export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicl
   }
 
   const query = params.toString();
+  const busyPeriods = busyPeriodsFor(vehicle.id, state.reservations, state.rentals);
+  const startParam = params.get("start") || "";
+  const endParam = params.get("end") || "";
+  const hasSearchDates = Boolean(startParam && endParam);
+  const offMarket = isOffMarket(vehicle.status);
+  const pickOtherDates = !offMarket && hasSearchDates && conflictsWith(startParam, endParam, busyPeriods);
+  const needsDates = !offMarket && !hasSearchDates;
 
   return (
     <PublicLayout hideBack>
@@ -105,27 +115,33 @@ export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicl
                 <p className="font-semibold">{t.fuel[vehicle.fuel]}</p>
               </div>
             </div>
-            {params.get("start") && params.get("end") ? (
+            {offMarket ? (
+              <span className="mt-8 inline-flex rounded-full bg-zinc-100 px-6 py-3 text-sm font-semibold text-zinc-500 dark:bg-zinc-800">
+                {t.catalog.unavailable}
+              </span>
+            ) : needsDates || pickOtherDates ? (
+              <button
+                type="button"
+                onClick={() => setPicking(true)}
+                className="mt-8 inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950"
+              >
+                {pickOtherDates ? t.catalog.chooseOtherDates : t.catalog.book}
+              </button>
+            ) : (
               <Link
                 href={`/booking?vehicle=${vehicle.id}&${query}`}
                 className="mt-8 inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950"
               >
                 {t.catalog.book}
               </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setPicking(true)}
-                className="mt-8 inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950"
-              >
-                {t.catalog.book}
-              </button>
             )}
             {picking ? (
               <RentalDatesModal
                 vehicleId={vehicle.id}
                 pickupType={(params.get("type") || "agency") as PickupType}
                 location={params.get("location") || ""}
+                busy={busyPeriods}
+                notice={pickOtherDates ? t.catalog.busyDates : undefined}
                 onClose={() => setPicking(false)}
               />
             ) : null}

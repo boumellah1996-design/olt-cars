@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Fuel, Gauge } from "lucide-react";
 import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
+import { busyPeriodsFor, conflictsWith, isOffMarket } from "lib/availability";
 import { useI18n } from "lib/i18n";
+import { useStore } from "lib/store";
 import type { PickupType, Vehicle } from "lib/types";
 import { FALLBACK_VEHICLE_IMAGE } from "lib/images";
 import { formatDA } from "lib/utils";
@@ -24,6 +26,13 @@ export function VehicleCard({
 }) {
   const { t, locale } = useI18n();
   const [picking, setPicking] = useState(false);
+  const { state } = useStore();
+  const busyPeriods = useMemo(
+    () => busyPeriodsFor(vehicle.id, state.reservations, state.rentals),
+    [vehicle.id, state.reservations, state.rentals],
+  );
+  const hasSearchDates = Boolean(startAt && endAt);
+  const clashes = hasSearchDates && conflictsWith(startAt!, endAt!, busyPeriods);
   const query = new URLSearchParams({
     start: startAt || "",
     end: endAt || "",
@@ -31,8 +40,10 @@ export function VehicleCard({
     location: location || "",
   }).toString();
 
-  const status = (vehicle.status || "available").toLowerCase();
-  const bookable = status === "available";
+  // Reserved or rented cars stay bookable on the dates they are free; only maintenance/unavailable closes the car.
+  const bookable = !isOffMarket(vehicle.status);
+  const needsDates = bookable && !hasSearchDates;
+  const pickOtherDates = bookable && clashes;
   const image = vehicle.image || vehicle.images?.[0] || FALLBACK_VEHICLE_IMAGE;
 
   return (
@@ -60,7 +71,7 @@ export function VehicleCard({
             </p>
           </div>
           <p className="mt-6 text-xs text-zinc-400">
-            {startAt && endAt ? "" : t.catalog.chooseDates}
+            {!hasSearchDates ? t.catalog.chooseDates : clashes ? t.catalog.busyDates : ""}
           </p>
         </div>
         <div className="relative min-h-[220px] overflow-hidden bg-zinc-800">
@@ -96,9 +107,9 @@ export function VehicleCard({
           >
             {t.catalog.details}
           </Link>
-          {bookable && !(startAt && endAt) ? (
+          {needsDates || pickOtherDates ? (
             <button type="button" onClick={() => setPicking(true)} className="btn-cta px-4 py-2 text-sm">
-              {t.catalog.book}
+              {pickOtherDates ? t.catalog.chooseOtherDates : t.catalog.book}
             </button>
           ) : (
             <Link
@@ -114,6 +125,8 @@ export function VehicleCard({
             vehicleId={vehicle.id}
             pickupType={(pickupType || "agency") as PickupType}
             location={location || ""}
+            busy={busyPeriods}
+            notice={clashes ? t.catalog.busyDates : undefined}
             onClose={() => setPicking(false)}
           />
         ) : null}
