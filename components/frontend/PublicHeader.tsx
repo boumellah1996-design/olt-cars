@@ -82,7 +82,7 @@ export function PublicHeader() {
             type="button"
             onClick={() => setOpen((v) => !v)}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 md:hidden dark:border-zinc-800"
-            aria-label="Menu"
+            aria-label={t.admin.menu}
           >
             {open ? <X size={16} /> : <Menu size={16} />}
           </button>

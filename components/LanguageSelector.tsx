@@ -6,10 +6,10 @@ import { LOCALES, useI18n } from "lib/i18n";
 import { cn } from "lib/utils";
 
 export function LanguageSelector({ compact = false }: { compact?: boolean }) {
-  const { locale, setLocale } = useI18n();
+  const { locale, setLocale, t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const current = LOCALES.find((item) => item.id === locale) ?? LOCALES[1];
+  const current = LOCALES.find((item) => item.id === locale) ?? LOCALES[0];
 
   useEffect(() => {
     function onPointerDown(event: MouseEvent) {
@@ -27,7 +27,7 @@ export function LanguageSelector({ compact = false }: { compact?: boolean }) {
         className="flex items-center gap-1.5 rounded-full border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-800 dark:border-zinc-800 dark:text-zinc-100"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="Language"
+        aria-label={t.admin.language}
       >
         <Globe size={14} />
         <span>{compact ? current.short : current.native}</span>

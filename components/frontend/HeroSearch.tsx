@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Building2, MapPin, Plane, Search, Truck } from "lucide-react";
 import { DateRangePicker } from "@/components/frontend/DateRangePicker";
 import { AGENCIES, AIRPORTS } from "lib/data";
@@ -30,7 +30,7 @@ export function HeroSearch({ compact = false }: { compact?: boolean }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const [pickupType, setPickupType] = useState<PickupType>("agency");
-  const [location, setLocation] = useState(AGENCIES[0].labelFr);
+  const [location, setLocation] = useState(() => placeLabel(AGENCIES[0], locale));
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
 
@@ -39,6 +39,12 @@ export function HeroSearch({ compact = false }: { compact?: boolean }) {
     if (pickupType === "delivery") return deliveryOptions[locale];
     return AGENCIES.map((item) => placeLabel(item, locale));
   }, [pickupType, locale]);
+
+  useEffect(() => {
+    if (pickupType === "agency") setLocation(placeLabel(AGENCIES[0], locale));
+    else if (pickupType === "airport") setLocation(placeLabel(AIRPORTS[0], locale));
+    else setLocation(deliveryOptions[locale][0]);
+  }, [locale, pickupType]);
 
   function onTab(next: PickupType) {
     setPickupType(next);

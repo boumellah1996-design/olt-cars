@@ -9,14 +9,6 @@ export const AGENCIES = [
     labelEs: "Agencia principal",
     city: "Mohammadia, Alger",
   },
-  {
-    id: "agence-oran",
-    labelFr: "Agence Oran",
-    labelAr: "وكالة وهران",
-    labelEn: "Oran Agency",
-    labelEs: "Agencia de Orán",
-    city: "Oran Centre",
-  },
 ];
 
 export const AIRPORTS = [

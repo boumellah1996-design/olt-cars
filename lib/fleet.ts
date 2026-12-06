@@ -127,18 +127,18 @@ function asFleet(list: Vehicle[] | undefined) {
     .filter((item) => !deleted.has(item.id));
 }
 
+function keepPhotos(vehicle: Vehicle, galleryLimit = 4): Vehicle {
+  const gallery = (vehicle.images || []).filter((src) => typeof src === "string" && src.length > 0).slice(0, galleryLimit);
+  const image = vehicle.image || gallery[0] || FALLBACK_VEHICLE_IMAGE;
+  return {
+    ...vehicle,
+    image,
+    images: gallery.length ? gallery : image && image !== FALLBACK_VEHICLE_IMAGE ? [image] : undefined,
+  };
+}
+
 function slimForSync(vehicles: Vehicle[]) {
-  return vehicles.map((vehicle) => {
-    const image = vehicle.image?.startsWith("data:") ? FALLBACK_VEHICLE_IMAGE : vehicle.image || FALLBACK_VEHICLE_IMAGE;
-    const images = vehicle.images
-      ?.map((src) => (src.startsWith("data:") ? FALLBACK_VEHICLE_IMAGE : src))
-      .filter((src, index, list) => list.indexOf(src) === index && src !== FALLBACK_VEHICLE_IMAGE);
-    return {
-      ...vehicle,
-      image,
-      images: images?.length ? images : undefined,
-    };
-  });
+  return vehicles.map((vehicle) => keepPhotos(vehicle));
 }
 
 function readStoredFleet() {
@@ -166,7 +166,11 @@ function persistFleet(vehicles: Vehicle[]) {
   try {
     write(slimForSync(vehicles));
   } catch {
-    // Memory still holds the live fleet for this session.
+    try {
+      write(vehicles.map((vehicle) => keepPhotos(vehicle, 1)));
+    } catch {
+      // Memory still holds the live fleet for this session.
+    }
   }
 }
 

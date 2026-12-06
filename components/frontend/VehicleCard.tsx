@@ -56,8 +56,8 @@ export function VehicleCard({
             {startAt && endAt ? `${vehicle.seats} ${t.catalog.seats} · ${vehicle.year}` : t.catalog.chooseDates}
           </p>
         </div>
-        <div className="relative min-h-[200px]">
-          <img src={image} alt={`${vehicle.brand} ${vehicle.model}`} className="h-full w-full object-cover" />
+        <div className="relative min-h-[220px] overflow-hidden bg-zinc-800">
+          <img src={image} alt={`${vehicle.brand} ${vehicle.model}`} className="absolute inset-0 h-full w-full object-cover" />
           {vehicle.images && vehicle.images.length > 1 ? (
             <div className="absolute inset-x-2 bottom-2 flex gap-1">
               {vehicle.images.slice(0, 4).map((src, index) => (

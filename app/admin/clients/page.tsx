@@ -13,7 +13,7 @@ export default function ClientsPage() {
     <AdminShell title={t.admin.clients}>
       <h1 className="mb-5 text-2xl font-black">{t.admin.clients}</h1>
       <DataTable
-        headers={[t.table.client, t.booking.email, t.table.phone, "Permis", t.table.dates]}
+        headers={[t.table.client, t.booking.email, t.table.phone, t.table.license, t.table.dates]}
         rows={state.clients.map((item) => [item.name, item.email, item.phone, item.license, formatDate(item.createdAt, locale)])}
       />
     </AdminShell>

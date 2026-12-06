@@ -19,7 +19,7 @@ function loadImage(src: string) {
   });
 }
 
-export async function compressImageFile(file: File, maxSize = 900, quality = 0.62) {
+export async function compressImageFile(file: File, maxSize = 960, quality = 0.72) {
   const dataUrl = await readFile(file);
   try {
     const image = await loadImage(dataUrl);

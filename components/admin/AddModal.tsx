@@ -44,7 +44,7 @@ export function AddModal({ open, onClose }: { open: boolean; onClose: () => void
       addVehicle({
         brand: String(data.get("brand") || ""),
         model: String(data.get("model") || ""),
-        category: String(data.get("category") || "Confort"),
+        category: String(data.get("category") || t.table.category),
         fuel: "essence",
         transmission: "auto",
         pricePerDay: Number(data.get("price") || 0),
@@ -60,7 +60,7 @@ export function AddModal({ open, onClose }: { open: boolean; onClose: () => void
     }
     if (kind === "expense") {
       addExpense({
-        category: String(data.get("category") || "Divers"),
+        category: String(data.get("category") || t.admin.misc),
         amount: Number(data.get("amount") || 0),
         at: new Date().toISOString(),
         note: String(data.get("note") || ""),
@@ -82,7 +82,7 @@ export function AddModal({ open, onClose }: { open: boolean; onClose: () => void
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4">
       <form
         onSubmit={onSubmit}
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-card dark:bg-zinc-900"
+        className="max-h-[90vh] w-full max-w-lg overflow-x-hidden overflow-y-auto rounded-3xl bg-white p-6 shadow-card dark:bg-zinc-900"
       >
         <div className="mb-4 flex flex-wrap gap-2">
           {(["client", "vehicle", "expense", "payment"] as const).map((item) => (
@@ -102,19 +102,19 @@ export function AddModal({ open, onClose }: { open: boolean; onClose: () => void
             <input name="name" required placeholder={t.booking.name} className={fieldClass} />
             <input name="phone" required placeholder={t.table.phone} className={fieldClass} />
             <input name="email" placeholder={t.booking.email} className={fieldClass} />
-            <input name="license" placeholder="Permis" className={fieldClass} />
+            <input name="license" placeholder={t.table.license} className={fieldClass} />
           </div>
         )}
 
         {kind === "vehicle" ? (
-          <div className="grid gap-4">
+          <div className="grid min-w-0 gap-4">
             <input name="brand" required placeholder={t.table.brand} className={fieldClass} />
             <input name="model" required placeholder={t.table.model} className={fieldClass} />
             <input name="plate" required placeholder={t.table.plate} className={fieldClass} />
             <input name="category" placeholder={t.table.category} className={fieldClass} />
 
             <div>
-              <p className="mb-1 px-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">Prix / jour</p>
+              <p className="mb-1 px-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">{t.table.price}</p>
               <div className="relative" dir="ltr">
                 <input
                   name="price"
@@ -122,63 +122,83 @@ export function AddModal({ open, onClose }: { open: boolean; onClose: () => void
                   min="0"
                   step="1"
                   required
-                  placeholder="Prix / jour"
+                  placeholder={t.table.price}
                   className={`${fieldClass} pe-16`}
                 />
                 <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">
-                  DA
+                  {t.table.currency}
                 </span>
               </div>
             </div>
 
             <div>
-              <p className="mb-1 px-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">سعر 7 أيام</p>
+              <p className="mb-1 px-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">{t.table.price7Days}</p>
               <div className="relative" dir="ltr">
                 <input
                   name="price7Days"
                   type="number"
                   min="0"
                   step="1"
-                  placeholder="7 days price"
+                  placeholder={t.table.price7Days}
                   className={`${fieldClass} pe-16`}
                 />
                 <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">
-                  DA
+                  {t.table.currency}
                 </span>
               </div>
             </div>
 
-            <div>
-              <p className="mb-2 px-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">رفع صور السيارة</p>
-              <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-5 text-center dark:border-zinc-700 dark:bg-zinc-950">
-                <ImagePlus size={22} className="text-zinc-500" />
-                <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200">رفع صور السيارة</span>
-                <span className="text-xs text-zinc-500">JPG, PNG</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="mt-1 block w-full max-w-xs text-xs file:me-3 file:rounded-full file:border-0 file:bg-zinc-950 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white dark:file:bg-white dark:file:text-zinc-950"
-                  onChange={onPhotosChange}
-                />
-              </label>
-              {photos.length > 0 ? (
-                <div className="mt-3 grid grid-cols-3 gap-2">
-                  {photos.map((src, index) => (
-                    <div key={`vehicle-photo-${index}`} className="relative overflow-hidden rounded-2xl">
-                      <img src={src} alt={`vehicle-${index + 1}`} className="h-24 w-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== index))}
-                        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white"
-                        aria-label="Remove photo"
+            <div style={{ minWidth: 0, width: "100%", maxWidth: "100%" }}>
+              <p className="mb-2 px-1 text-sm font-medium text-zinc-800 dark:text-zinc-100">{t.table.photos}</p>
+              <div
+                style={{ width: "100%", maxWidth: "100%", overflow: "hidden", boxSizing: "border-box" }}
+                className="rounded-3xl border border-dashed border-zinc-300 bg-zinc-50 px-4 py-5 dark:border-zinc-700 dark:bg-zinc-950"
+              >
+                <label className="flex cursor-pointer flex-col items-center justify-center gap-2 text-center">
+                  <ImagePlus size={22} className="text-zinc-500" />
+                  <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200">{t.table.photos}</span>
+                  <span className="text-xs text-zinc-500">{t.table.photosHint}</span>
+                  <span className="mt-1 rounded-full bg-zinc-950 px-3 py-1.5 text-xs font-medium text-white dark:bg-white dark:text-zinc-950">
+                    {t.table.photos}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={onPhotosChange}
+                    style={{ display: "none" }}
+                  />
+                </label>
+                {photos.length > 0 ? (
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, width: "100%", maxWidth: "100%", marginTop: 16 }}>
+                    {photos.map((src, index) => (
+                      <div
+                        key={`vehicle-photo-${index}`}
+                        style={{
+                          position: "relative",
+                          width: 96,
+                          height: 96,
+                          flex: "0 0 96px",
+                          overflow: "hidden",
+                          borderRadius: 16,
+                          backgroundImage: `url("${src}")`,
+                          backgroundSize: "cover",
+                          backgroundPosition: "center",
+                        }}
                       >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setPhotos((prev) => prev.filter((_, photoIndex) => photoIndex !== index))}
+                          className="absolute end-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white"
+                          aria-label={t.admin.removePhoto}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
         ) : null}

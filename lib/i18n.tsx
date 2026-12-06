@@ -152,6 +152,12 @@ const dictionary = {
       visitsTime: "Date / heure",
       visitsCount: "visites",
       visitsEmpty: "Aucune visite enregistrée pour le moment.",
+      superAdmin: "Super Admin",
+      menu: "Menu",
+      closeMenu: "Fermer le menu",
+      language: "Langue",
+      removePhoto: "Retirer la photo",
+      misc: "Divers",
     },
     table: {
       code: "Code",
@@ -166,8 +172,8 @@ const dictionary = {
       model: "Modèle",
       plate: "Plaque",
       price: "Prix / jour",
-      price7Days: "سعر 7 أيام",
-      photos: "رفع صور السيارة",
+      price7Days: "Prix 7 jours",
+      photos: "Photos du véhicule",
       photosHint: "JPG, PNG — plusieurs photos autorisées",
       currency: "DA",
       category: "Catégorie",
@@ -176,6 +182,7 @@ const dictionary = {
       note: "Note",
       severity: "Gravité",
       expires: "Expiration",
+      license: "Permis",
     },
     status: {
       available: "Disponible",
@@ -368,6 +375,12 @@ const dictionary = {
       visitsTime: "التاريخ / الوقت",
       visitsCount: "زيارة",
       visitsEmpty: "لا توجد زيارات مسجلة حالياً.",
+      superAdmin: "مسؤول أعلى",
+      menu: "القائمة",
+      closeMenu: "إغلاق القائمة",
+      language: "اللغة",
+      removePhoto: "إزالة الصورة",
+      misc: "متنوع",
     },
     table: {
       code: "الرمز",
@@ -392,6 +405,7 @@ const dictionary = {
       note: "ملاحظة",
       severity: "الخطورة",
       expires: "الانتهاء",
+      license: "رخصة السياقة",
     },
     status: {
       available: "متاحة",
@@ -584,6 +598,12 @@ const dictionary = {
       visitsTime: "Date / time",
       visitsCount: "visits",
       visitsEmpty: "No visits recorded yet.",
+      superAdmin: "Super Admin",
+      menu: "Menu",
+      closeMenu: "Close menu",
+      language: "Language",
+      removePhoto: "Remove photo",
+      misc: "Misc",
     },
     table: {
       code: "Code",
@@ -598,8 +618,8 @@ const dictionary = {
       model: "Model",
       plate: "Plate",
       price: "Price / day",
-      price7Days: "سعر 7 أيام",
-      photos: "رفع صور السيارة",
+      price7Days: "7-day price",
+      photos: "Upload vehicle photos",
       photosHint: "JPG, PNG — multiple photos allowed",
       currency: "DA",
       category: "Category",
@@ -608,6 +628,7 @@ const dictionary = {
       note: "Note",
       severity: "Severity",
       expires: "Expiry",
+      license: "License",
     },
     status: {
       available: "Available",
@@ -800,6 +821,12 @@ const dictionary = {
       visitsTime: "Fecha / hora",
       visitsCount: "visitas",
       visitsEmpty: "Todavía no hay visitas registradas.",
+      superAdmin: "Super Admin",
+      menu: "Menú",
+      closeMenu: "Cerrar menú",
+      language: "Idioma",
+      removePhoto: "Quitar foto",
+      misc: "Varios",
     },
     table: {
       code: "Código",
@@ -814,8 +841,8 @@ const dictionary = {
       model: "Modelo",
       plate: "Matrícula",
       price: "Precio / día",
-      price7Days: "سعر 7 أيام",
-      photos: "رفع صور السيارة",
+      price7Days: "Precio 7 días",
+      photos: "Subir fotos del vehículo",
       photosHint: "JPG, PNG — se permiten varias fotos",
       currency: "DA",
       category: "Categoría",
@@ -824,6 +851,7 @@ const dictionary = {
       note: "Nota",
       severity: "Gravedad",
       expires: "Caducidad",
+      license: "Permiso",
     },
     status: {
       available: "Disponible",
@@ -892,12 +920,13 @@ type I18nContextValue = {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocale] = useState<Locale>("fr");
+  const [locale, setLocale] = useState<Locale>("ar");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("olt-locale");
     if (isLocale(saved)) setLocale(saved);
+    else setLocale("ar");
     setReady(true);
   }, []);
 

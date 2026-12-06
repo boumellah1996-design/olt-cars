@@ -7,3 +7,5 @@ out
 data/ops.json
 data/visits.json
 data/vehicles.json
+.vercel
+.env*

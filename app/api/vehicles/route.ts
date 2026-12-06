@@ -26,14 +26,12 @@ function purgeVehicleCaches() {
 }
 
 function slimVehicle(item: Vehicle): Vehicle {
-  const image = item.image?.startsWith("data:") ? FALLBACK_VEHICLE_IMAGE : item.image || FALLBACK_VEHICLE_IMAGE;
-  const images = item.images
-    ?.map((src) => (src.startsWith("data:") ? FALLBACK_VEHICLE_IMAGE : src))
-    .filter((src, index, list) => list.indexOf(src) === index);
+  const gallery = (item.images || []).filter((src) => typeof src === "string" && src.length > 0).slice(0, 4);
+  const image = item.image || gallery[0] || FALLBACK_VEHICLE_IMAGE;
   return {
     ...item,
     image,
-    images: images?.length ? images : undefined,
+    images: gallery.length ? gallery : undefined,
   };
 }
 
