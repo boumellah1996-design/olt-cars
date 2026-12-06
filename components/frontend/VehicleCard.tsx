@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { Fuel, Gauge } from "lucide-react";
+import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
 import { useI18n } from "lib/i18n";
-import type { Vehicle } from "lib/types";
+import type { PickupType, Vehicle } from "lib/types";
 import { FALLBACK_VEHICLE_IMAGE } from "lib/images";
 import { formatDA } from "lib/utils";
 
@@ -21,6 +23,7 @@ export function VehicleCard({
   location?: string;
 }) {
   const { t, locale } = useI18n();
+  const [picking, setPicking] = useState(false);
   const query = new URLSearchParams({
     start: startAt || "",
     end: endAt || "",
@@ -93,13 +96,27 @@ export function VehicleCard({
           >
             {t.catalog.details}
           </Link>
-          <Link
-            href={bookable ? `/booking?vehicle=${vehicle.id}&${query}` : `/vehicles/${vehicle.id}`}
-            className="btn-cta px-4 py-2 text-sm"
-          >
-            {bookable ? t.catalog.book : t.catalog.unavailable}
-          </Link>
+          {bookable && !(startAt && endAt) ? (
+            <button type="button" onClick={() => setPicking(true)} className="btn-cta px-4 py-2 text-sm">
+              {t.catalog.book}
+            </button>
+          ) : (
+            <Link
+              href={bookable ? `/booking?vehicle=${vehicle.id}&${query}` : `/vehicles/${vehicle.id}`}
+              className="btn-cta px-4 py-2 text-sm"
+            >
+              {bookable ? t.catalog.book : t.catalog.unavailable}
+            </Link>
+          )}
         </div>
+        {picking ? (
+          <RentalDatesModal
+            vehicleId={vehicle.id}
+            pickupType={(pickupType || "agency") as PickupType}
+            location={location || ""}
+            onClose={() => setPicking(false)}
+          />
+        ) : null}
       </div>
     </article>
   );

@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { Fuel, Gauge, Users } from "lucide-react";
 import { PageBackRow } from "@/components/frontend/BackButton";
 import { PublicLayout } from "@/components/frontend/PublicLayout";
+import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
-import type { Vehicle } from "lib/types";
+import type { PickupType, Vehicle } from "lib/types";
 import { formatDA } from "lib/utils";
 
 export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicle | null }) {
@@ -15,6 +17,7 @@ export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicl
   const params = useSearchParams();
   const { vehicles, ready } = useFleet();
   const { t, locale } = useI18n();
+  const [picking, setPicking] = useState(false);
   const vehicle = vehicles.find((item) => item.id === id) ?? (!ready ? initialVehicle : null);
 
   if (!ready && !vehicle) {
@@ -102,12 +105,30 @@ export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicl
                 <p className="font-semibold">{t.fuel[vehicle.fuel]}</p>
               </div>
             </div>
-            <Link
-              href={`/booking?vehicle=${vehicle.id}&${query}`}
-              className="mt-8 inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950"
-            >
-              {t.catalog.book}
-            </Link>
+            {params.get("start") && params.get("end") ? (
+              <Link
+                href={`/booking?vehicle=${vehicle.id}&${query}`}
+                className="mt-8 inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950"
+              >
+                {t.catalog.book}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPicking(true)}
+                className="mt-8 inline-flex rounded-full bg-zinc-950 px-6 py-3 text-sm font-semibold text-white dark:bg-white dark:text-zinc-950"
+              >
+                {t.catalog.book}
+              </button>
+            )}
+            {picking ? (
+              <RentalDatesModal
+                vehicleId={vehicle.id}
+                pickupType={(params.get("type") || "agency") as PickupType}
+                location={params.get("location") || ""}
+                onClose={() => setPicking(false)}
+              />
+            ) : null}
           </div>
         </div>
       </div>

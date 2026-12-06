@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useI18n } from "lib/i18n";
 import type { Locale } from "lib/types";
-import { cn } from "lib/utils";
+import { cn, hasMinimumRental, MIN_RENTAL_DAYS } from "lib/utils";
 
 const LOCALE_TAG: Record<Locale, string> = {
   ar: "ar-DZ",
@@ -72,14 +72,17 @@ export function DateRangePicker({
   startAt,
   endAt,
   onChange,
+  inline = false,
 }: {
   startAt: string;
   endAt: string;
   onChange: (startAt: string, endAt: string) => void;
+  inline?: boolean;
 }) {
   const { t, locale } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const showPanel = inline || open;
   const [hovered, setHovered] = useState("");
   const startDate = parseDatePart(startAt);
   const endDate = parseDatePart(endAt);
@@ -98,7 +101,7 @@ export function DateRangePicker({
   const canGoBack = view.year > minView.year || (view.year === minView.year && view.month > minView.month);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     function onPointer(event: MouseEvent) {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     }
@@ -111,7 +114,7 @@ export function DateRangePicker({
       document.removeEventListener("mousedown", onPointer);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, inline]);
 
   const previewEnd = useMemo(() => {
     if (startDate && !endDate && hovered && hovered >= startDate) return hovered;
@@ -132,8 +135,14 @@ export function DateRangePicker({
     emit(startDate, ymd, startTime, endTime);
   }
 
+  // While choosing the return day, any day that would make the rental shorter than the minimum is not selectable.
+  function tooShortEnd(ymd: string) {
+    if (!startDate) return false;
+    return !hasMinimumRental(combine(startDate, startTime), combine(ymd, endTime));
+  }
+
   function openAt(field: "start" | "end") {
-    setOpen(true);
+    if (!inline) setOpen(true);
     const anchor = field === "end" && endDate ? endDate : startDate || today;
     setView({ year: Number(anchor.slice(0, 4)), month: Number(anchor.slice(5, 7)) - 1 });
   }
@@ -142,7 +151,9 @@ export function DateRangePicker({
     const isStart = Boolean(startDate && ymd === startDate);
     const isEnd = Boolean(previewEnd && ymd === previewEnd && startDate);
     const inRange = Boolean(startDate && previewEnd && ymd > startDate && ymd < previewEnd);
-    return { isStart, isEnd, inRange, disabled: ymd < today };
+    const choosingEnd = Boolean(startDate && !endDate);
+    const tooShort = choosingEnd && ymd >= startDate && tooShortEnd(ymd);
+    return { isStart, isEnd, inRange, tooShort, disabled: ymd < today || tooShort };
   }
 
   function Month({ year, month }: { year: number; month: number }) {
@@ -163,18 +174,20 @@ export function DateRangePicker({
           {monthCells(year, month).map((day, index) => {
             if (!day) return <div key={`empty-${year}-${month}-${index}`} className="h-10" />;
             const ymd = toYmd(year, month, day);
-            const { isStart, isEnd, inRange, disabled } = dayState(ymd);
+            const { isStart, isEnd, inRange, disabled, tooShort } = dayState(ymd);
             return (
               <button
                 key={ymd}
                 type="button"
                 disabled={disabled}
+                title={tooShort ? t.catalog.minDaysNote.replace("{days}", String(MIN_RENTAL_DAYS)) : undefined}
                 onMouseEnter={() => setHovered(ymd)}
                 onFocus={() => setHovered(ymd)}
                 onClick={() => selectDay(ymd)}
                 className={cn(
                   "relative h-10 text-sm transition",
                   disabled && "cursor-not-allowed text-zinc-300 dark:text-zinc-600",
+                  tooShort && "line-through",
                   !disabled && !isStart && !isEnd && !inRange && "text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800",
                   inRange && "bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-white",
                   (isStart || isEnd) && "z-[1] bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-950",
@@ -229,8 +242,15 @@ export function DateRangePicker({
         </label>
       </div>
 
-      {open ? (
-        <div className="absolute start-0 z-50 mt-2 w-[min(46rem,calc(100vw-2rem))] rounded-3xl border border-zinc-100 bg-white p-4 shadow-card dark:border-zinc-800 dark:bg-zinc-900 sm:p-5 lg:start-auto lg:end-0">
+      {showPanel ? (
+        <div
+          className={cn(
+            "rounded-3xl border border-zinc-100 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5",
+            inline
+              ? "mt-4"
+              : "absolute start-0 z-50 mt-2 w-[min(46rem,calc(100vw-2rem))] shadow-card lg:start-auto lg:end-0",
+          )}
+        >
           <div className="mb-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-b border-zinc-100 pb-3 text-sm dark:border-zinc-800">
             <span className="font-medium text-zinc-700 dark:text-zinc-200">{t.hero.startShort}</span>
             <select

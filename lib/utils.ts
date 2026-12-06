@@ -46,6 +46,16 @@ export function formatTime(value: string) {
   return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
+export const MIN_RENTAL_DAYS = 5;
+const DAY_MS = 1000 * 60 * 60 * 24;
+
+export function hasMinimumRental(startAt: string, endAt: string) {
+  const start = new Date(startAt).getTime();
+  const end = new Date(endAt).getTime();
+  if (!start || !end) return false;
+  return end - start >= MIN_RENTAL_DAYS * DAY_MS;
+}
+
 export function daysBetween(startAt: string, endAt: string) {
   const start = new Date(startAt).getTime();
   const end = new Date(endAt).getTime();
