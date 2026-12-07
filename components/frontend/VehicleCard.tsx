@@ -47,7 +47,7 @@ export function VehicleCard({
   const image = vehicle.image || vehicle.images?.[0] || FALLBACK_VEHICLE_IMAGE;
 
   return (
-    <article className="overflow-hidden rounded-[28px] bg-zinc-950 text-white shadow-soft">
+    <article className="vehicle-card overflow-hidden rounded-[28px] bg-zinc-950 text-white shadow-soft">
       <div className="grid md:grid-cols-[0.9fr_1.1fr]">
         <div className="flex flex-col justify-between p-5">
           <div>
