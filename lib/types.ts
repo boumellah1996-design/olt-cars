@@ -39,6 +39,7 @@ export type Reservation = {
   code: string;
   clientName: string;
   clientPhone: string;
+  clientWhatsapp?: string;
   clientEmail: string;
   vehicleId: string;
   pickupType: PickupType;

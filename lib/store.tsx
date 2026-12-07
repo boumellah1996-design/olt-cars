@@ -37,6 +37,7 @@ type StoreContextValue = {
   createReservation: (payload: {
     clientName: string;
     clientPhone: string;
+    clientWhatsapp?: string;
     clientEmail: string;
     vehicleId: string;
     pickupType: PickupType;

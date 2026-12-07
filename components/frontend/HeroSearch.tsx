@@ -6,25 +6,9 @@ import { Building2, MapPin, Plane, Search, Truck } from "lucide-react";
 import { DateRangePicker } from "@/components/frontend/DateRangePicker";
 import { AGENCIES, AIRPORTS } from "lib/data";
 import { useI18n } from "lib/i18n";
-import type { Locale, PickupType } from "lib/types";
+import { deliveryOptions, placeLabel, placeOptions } from "lib/places";
+import type { PickupType } from "lib/types";
 import { cn } from "lib/utils";
-
-function placeLabel(
-  item: { labelAr: string; labelFr: string; labelEn: string; labelEs: string },
-  locale: Locale,
-) {
-  if (locale === "ar") return item.labelAr;
-  if (locale === "en") return item.labelEn;
-  if (locale === "es") return item.labelEs;
-  return item.labelFr;
-}
-
-const deliveryOptions: Record<Locale, string[]> = {
-  ar: ["التوصيل إلى المنزل — الجزائر العاصمة", "التوصيل إلى الفندق"],
-  fr: ["Livraison à domicile — Alger", "Livraison hôtel"],
-  en: ["Home delivery — Algiers", "Hotel delivery"],
-  es: ["Entrega a domicilio — Argel", "Entrega en hotel"],
-};
 
 export function HeroSearch({ compact = false }: { compact?: boolean }) {
   const { t, locale } = useI18n();
@@ -34,11 +18,7 @@ export function HeroSearch({ compact = false }: { compact?: boolean }) {
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
 
-  const options = useMemo(() => {
-    if (pickupType === "airport") return AIRPORTS.map((item) => placeLabel(item, locale));
-    if (pickupType === "delivery") return deliveryOptions[locale];
-    return AGENCIES.map((item) => placeLabel(item, locale));
-  }, [pickupType, locale]);
+  const options = useMemo(() => placeOptions(pickupType, locale), [pickupType, locale]);
 
   useEffect(() => {
     if (pickupType === "agency") setLocation(placeLabel(AGENCIES[0], locale));

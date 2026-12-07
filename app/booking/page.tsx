@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useMemo, useState } from "react";
+import { Building2, MapPin, Plane, Truck } from "lucide-react";
 import { PageBackRow } from "@/components/frontend/BackButton";
 import { PublicLayout } from "@/components/frontend/PublicLayout";
 import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
@@ -9,9 +10,10 @@ import { busyPeriodsFor, conflictsWith } from "lib/availability";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
 import { pullRemoteReservations } from "lib/ops";
+import { isPickupType, placeOptions } from "lib/places";
 import { useStore } from "lib/store";
 import type { PickupType } from "lib/types";
-import { daysBetween, formatDA, hasMinimumRental } from "lib/utils";
+import { cn, daysBetween, formatDA, hasMinimumRental } from "lib/utils";
 
 function BookingContent() {
   const params = useSearchParams();
@@ -24,11 +26,27 @@ function BookingContent() {
   const endAt = params.get("end") || "";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [whatsappDifferent, setWhatsappDifferent] = useState(false);
+  const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const [pickingDates, setPickingDates] = useState(false);
   const [conflictNow, setConflictNow] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const initialType = params.get("type");
+  const [pickupType, setPickupType] = useState<PickupType>(isPickupType(initialType) ? initialType : "agency");
+  const [place, setPlace] = useState(params.get("location") || "");
+  const [address, setAddress] = useState("");
+  const options = useMemo(() => {
+    const list = placeOptions(pickupType, locale);
+    return place && !list.includes(place) ? [place, ...list] : list;
+  }, [pickupType, locale, place]);
+  const selectedPlace = place || options[0];
+
+  function onPickupType(next: PickupType) {
+    setPickupType(next);
+    setPlace(placeOptions(next, locale)[0]);
+  }
 
   if (!vehicle) {
     return (
@@ -47,6 +65,11 @@ function BookingContent() {
   const clash = !done && hasDates && (conflictNow || conflictsWith(startAt, endAt, busyPeriods));
   const days = hasDates ? daysBetween(startAt, endAt) : 0;
   const total = vehicle.pricePerDay * days;
+  const pickupTabs: { id: PickupType; label: string; icon: typeof Plane }[] = [
+    { id: "agency", label: t.hero.agency, icon: Building2 },
+    { id: "airport", label: t.hero.airport, icon: Plane },
+    { id: "delivery", label: t.hero.delivery, icon: Truck },
+  ];
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -57,10 +80,11 @@ function BookingContent() {
     const reservation = await createReservation({
       clientName: name,
       clientPhone: phone,
+      clientWhatsapp: whatsappDifferent && whatsapp.trim() ? whatsapp.trim() : undefined,
       clientEmail: email,
       vehicleId: vehicle!.id,
-      pickupType: (params.get("type") as PickupType) || "agency",
-      location: params.get("location") || "Agence Principale",
+      pickupType,
+      location: pickupType === "delivery" && address.trim() ? `${selectedPlace} · ${address.trim()}` : selectedPlace,
       startAt: startAt || new Date().toISOString(),
       endAt: endAt || new Date(Date.now() + 86400000).toISOString(),
     });
@@ -98,8 +122,8 @@ function BookingContent() {
               {pickingDates ? (
                 <RentalDatesModal
                   vehicleId={vehicle.id}
-                  pickupType={(params.get("type") || "agency") as PickupType}
-                  location={params.get("location") || ""}
+                  pickupType={pickupType}
+                  location={selectedPlace}
                   busy={busyPeriods}
                   onClose={() => setPickingDates(false)}
                 />
@@ -120,8 +144,86 @@ function BookingContent() {
             </div>
           ) : (
             <form onSubmit={onSubmit} className="mt-8 grid gap-4">
+              <fieldset className="grid gap-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
+                <legend className="px-1 text-sm font-semibold">{t.booking.pickupTitle}</legend>
+                <div className="grid grid-cols-3 gap-1 rounded-full bg-zinc-100 p-1 dark:bg-zinc-800">
+                  {pickupTabs.map((tab) => {
+                    const Icon = tab.icon;
+                    const active = pickupType === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => onPickupType(tab.id)}
+                        aria-pressed={active}
+                        className={cn(
+                          "flex h-10 items-center justify-center gap-2 rounded-full px-2 text-sm font-semibold transition",
+                          active
+                            ? "bg-zinc-950 text-white shadow-sm dark:bg-white dark:text-zinc-950"
+                            : "text-zinc-600 hover:bg-white/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-700/60 dark:hover:text-white",
+                        )}
+                      >
+                        <Icon size={16} />
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {pickupType !== "agency" ? (
+                  <p className="text-xs text-zinc-500">
+                    {pickupType === "airport" ? t.hero.airportNote : t.hero.deliveryNote}
+                  </p>
+                ) : null}
+                <label className="block">
+                  <span className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    <MapPin size={12} /> {t.booking.place}
+                  </span>
+                  <select
+                    value={selectedPlace}
+                    onChange={(e) => setPlace(e.target.value)}
+                    className="h-12 w-full rounded-full border border-zinc-200 bg-white px-4 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+                  >
+                    {options.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </select>
+                </label>
+                {pickupType === "delivery" ? (
+                  <label className="block">
+                    <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                      {t.booking.address}
+                    </span>
+                    <input
+                      required
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder={t.booking.addressPlaceholder}
+                      className="h-12 w-full rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950"
+                    />
+                  </label>
+                ) : null}
+              </fieldset>
               <input required value={name} onChange={(e) => setName(e.target.value)} placeholder={t.booking.name} className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950" />
               <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.booking.phone} className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950" />
+              <label className="flex cursor-pointer items-center gap-2 px-2 text-sm text-zinc-600 dark:text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={whatsappDifferent}
+                  onChange={(e) => setWhatsappDifferent(e.target.checked)}
+                  className="h-4 w-4 accent-emerald-600"
+                />
+                {t.booking.whatsappDifferent}
+              </label>
+              {whatsappDifferent ? (
+                <input
+                  required
+                  type="tel"
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                  placeholder={t.booking.whatsapp}
+                  className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              ) : null}
               <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.booking.email} className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950" />
               <button type="submit" disabled={submitting} className="h-12 rounded-full bg-zinc-950 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950">
                 {t.booking.confirm}

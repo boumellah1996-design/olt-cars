@@ -29,6 +29,16 @@ export function conflictsWith(startAt: string, endAt: string, periods: BusyPerio
   return periods.some((period) => overlaps(startAt, endAt, period.startAt, period.endAt));
 }
 
+// The booking holding the car right now, or else the next upcoming one.
+export function nextBusyPeriod(periods: BusyPeriod[], now = new Date()) {
+  const upcoming = periods
+    .filter((period) => new Date(period.endAt) > now)
+    .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+  const first = upcoming[0];
+  if (!first) return null;
+  return { ...first, current: new Date(first.startAt) <= now };
+}
+
 function nextDay(ymd: string) {
   const [y, m, d] = ymd.split("-").map(Number);
   const date = new Date(y, m - 1, d + 1);

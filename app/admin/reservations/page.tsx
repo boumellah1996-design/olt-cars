@@ -1,11 +1,18 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { MapPin, MessageCircle, Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DataTable, StatusPill } from "@/components/admin/DataTable";
 import { useI18n } from "lib/i18n";
 import { useStore } from "lib/store";
 import { formatDA, formatDateTime, vehicleLabel } from "lib/utils";
+
+// Local Algerian numbers (0XXXXXXXXX) need the 213 country code for wa.me.
+function whatsappLink(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const international = digits.startsWith("0") ? `213${digits.slice(1)}` : digits;
+  return `https://wa.me/${international}`;
+}
 
 export default function ReservationsPage() {
   const { t, locale } = useI18n();
@@ -33,8 +40,29 @@ export default function ReservationsPage() {
           <div key={`${item.id}-c`}>
             <p>{item.clientName}</p>
             <p className="text-xs text-zinc-400">{item.clientPhone}</p>
+            {item.clientWhatsapp ? (
+              <a
+                href={whatsappLink(item.clientWhatsapp)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+              >
+                <MessageCircle size={12} />
+                {item.clientWhatsapp}
+              </a>
+            ) : null}
           </div>,
-          vehicleLabel(state.vehicles.find((v) => v.id === item.vehicleId)),
+          <div key={`${item.id}-v`}>
+            <p>{vehicleLabel(state.vehicles.find((v) => v.id === item.vehicleId))}</p>
+            {item.location ? (
+              <p className="flex max-w-[220px] items-start gap-1 text-xs text-zinc-400">
+                <MapPin size={12} className="mt-0.5 shrink-0" />
+                <span>
+                  {t.hero[item.pickupType] ?? item.pickupType} · {item.location}
+                </span>
+              </p>
+            ) : null}
+          </div>,
           `${formatDateTime(item.startAt, locale)} → ${formatDateTime(item.endAt, locale)}`,
           formatDA(item.total, locale),
           <StatusPill key={`${item.id}-s`} label={t.status[item.status]} tone={tone[item.status]} />,

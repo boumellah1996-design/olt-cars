@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Fuel, Gauge } from "lucide-react";
+import { AlertTriangle, ArrowRight, Fuel, Gauge } from "lucide-react";
 import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
-import { busyPeriodsFor, conflictsWith, isOffMarket } from "lib/availability";
+import { busyPeriodsFor, conflictsWith, isOffMarket, nextBusyPeriod } from "lib/availability";
 import { colorLabel } from "lib/colors";
 import { useI18n } from "lib/i18n";
 import { useStore } from "lib/store";
 import type { PickupType, Vehicle } from "lib/types";
 import { FALLBACK_VEHICLE_IMAGE } from "lib/images";
-import { formatDA } from "lib/utils";
+import { cn, formatDA, formatDate } from "lib/utils";
 
 export function VehicleCard({
   vehicle,
@@ -46,6 +46,12 @@ export function VehicleCard({
   const needsDates = bookable && !hasSearchDates;
   const pickOtherDates = bookable && clashes;
   const image = vehicle.image || vehicle.images?.[0] || FALLBACK_VEHICLE_IMAGE;
+  const nextBusy = nextBusyPeriod(busyPeriods);
+  const reservedLabel = nextBusy
+    ? (nextBusy.current ? t.catalog.reservedNow : t.catalog.reservedSoon)
+        .replace("{from}", formatDate(nextBusy.startAt, locale))
+        .replace("{to}", formatDate(nextBusy.endAt, locale))
+    : "";
 
   const bookHref = `/booking?vehicle=${vehicle.id}&${query}`;
   const badge =
@@ -99,6 +105,17 @@ export function VehicleCard({
             alt={`${vehicle.brand} ${vehicle.model}`}
             className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
           />
+          {nextBusy ? (
+            <span
+              className={cn(
+                "absolute end-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-white shadow-lg backdrop-blur",
+                nextBusy.current ? "bg-rose-600/90 shadow-rose-900/40" : "bg-orange-500/90 shadow-orange-900/40",
+              )}
+            >
+              <AlertTriangle size={13} />
+              {reservedLabel}
+            </span>
+          ) : null}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#0F1115] to-transparent md:hidden" />
           <div className="pointer-events-none absolute inset-y-0 start-0 hidden w-20 bg-gradient-to-r from-[#0F1115] to-transparent rtl:bg-gradient-to-l md:block" />
           {vehicle.images && vehicle.images.length > 1 ? (

@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     code: String(body.code),
     clientName: String(body.clientName || ""),
     clientPhone: String(body.clientPhone || ""),
+    ...(body.clientWhatsapp ? { clientWhatsapp: String(body.clientWhatsapp) } : {}),
     clientEmail: String(body.clientEmail || ""),
     vehicleId: String(body.vehicleId),
     pickupType: body.pickupType === "airport" || body.pickupType === "delivery" ? body.pickupType : "agency",
