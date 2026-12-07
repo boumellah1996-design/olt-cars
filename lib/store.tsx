@@ -2,7 +2,16 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { addToFleet, getFleet, normalizeVehicle, updateFleet, useFleet } from "./fleet";
-import { getOps, patchOps, pullRemoteReservations, pushActivity, submitReservation, syncReservationToApi, useOps } from "./ops";
+import {
+  deleteReservationFromApi,
+  getOps,
+  patchOps,
+  pullRemoteReservations,
+  pushActivity,
+  submitReservation,
+  syncReservationToApi,
+  useOps,
+} from "./ops";
 import type {
   AppState,
   CashMovement,
@@ -38,6 +47,7 @@ type StoreContextValue = {
   confirmReservation: (id: string) => void;
   cancelReservation: (id: string) => void;
   convertReservation: (id: string) => void;
+  deleteReservation: (id: string) => void;
   completeRental: (id: string) => void;
   addPayment: (payload: Omit<Payment, "id">) => void;
   addClient: (payload: Omit<Client, "id" | "createdAt">) => void;
@@ -234,6 +244,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ),
         );
         syncReservationToApi(reservation, "PATCH");
+      },
+      deleteReservation: (id) => {
+        const opsState = getOps();
+        const current = opsState.reservations.find((r) => r.id === id);
+        if (!current) return;
+        if (current.status === "pending" || current.status === "confirmed") {
+          const stillUsed = opsState.reservations.some(
+            (r) => r.id !== id && r.vehicleId === current.vehicleId && r.status !== "cancelled",
+          );
+          updateFleet((list) =>
+            list.map((v) =>
+              v.id === current.vehicleId && !stillUsed && v.status === "reserved" ? { ...v, status: "available" as const } : v,
+            ),
+          );
+        }
+        patchOps((prev) =>
+          pushActivity(
+            { ...prev, reservations: prev.reservations.filter((r) => r.id !== id) },
+            `Réservation ${current.code} supprimée`,
+            `تم حذف الحجز ${current.code}`,
+            current.clientName,
+            current.clientName,
+          ),
+        );
+        deleteReservationFromApi(id);
       },
       completeRental: (id) => {
         const rental = getOps().rentals.find((r) => r.id === id);

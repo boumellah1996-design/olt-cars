@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { patchReservation, upsertReservation } from "lib/ops-server";
+import { deleteReservation, patchReservation, upsertReservation } from "lib/ops-server";
 import type { Reservation } from "lib/types";
 
 export const dynamic = "force-dynamic";
@@ -13,4 +13,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     : await patchReservation(params.id, body);
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json(updated);
+}
+
+export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+  await deleteReservation(params.id);
+  return NextResponse.json({ ok: true });
 }

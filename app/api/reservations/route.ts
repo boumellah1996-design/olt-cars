@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createReservationIfFree, listReservations } from "lib/ops-server";
+import { createReservationIfFree, listDeletedReservationIds, listReservations } from "lib/ops-server";
 import type { Reservation } from "lib/types";
 
 export const dynamic = "force-dynamic";
@@ -8,8 +8,12 @@ export const fetchCache = "force-no-store";
 
 const NO_STORE = { "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0" };
 
-export async function GET() {
-  return NextResponse.json(await listReservations(), { headers: NO_STORE });
+export async function GET(request: Request) {
+  const reservations = await listReservations();
+  if (new URL(request.url).searchParams.get("withDeleted") === "1") {
+    return NextResponse.json({ reservations, deletedIds: await listDeletedReservationIds() }, { headers: NO_STORE });
+  }
+  return NextResponse.json(reservations, { headers: NO_STORE });
 }
 
 export async function POST(request: Request) {

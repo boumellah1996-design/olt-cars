@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DataTable, StatusPill } from "@/components/admin/DataTable";
 import { useI18n } from "lib/i18n";
@@ -8,7 +9,12 @@ import { formatDA, formatDateTime, vehicleLabel } from "lib/utils";
 
 export default function ReservationsPage() {
   const { t, locale } = useI18n();
-  const { state, confirmReservation, cancelReservation, convertReservation } = useStore();
+  const { state, confirmReservation, cancelReservation, convertReservation, deleteReservation } = useStore();
+
+  function onDelete(id: string, label: string) {
+    if (!window.confirm(`${t.actions.deleteReservationConfirm}\n${label}`)) return;
+    deleteReservation(id);
+  }
 
   const tone: Record<string, string> = {
     pending: "bg-amber-50 text-amber-700",
@@ -32,7 +38,7 @@ export default function ReservationsPage() {
           `${formatDateTime(item.startAt, locale)} → ${formatDateTime(item.endAt, locale)}`,
           formatDA(item.total, locale),
           <StatusPill key={`${item.id}-s`} label={t.status[item.status]} tone={tone[item.status]} />,
-          <div key={`${item.id}-a`} className="flex flex-wrap gap-2">
+          <div key={`${item.id}-a`} className="flex flex-wrap items-center gap-2">
             {item.status === "pending" && (
               <button type="button" onClick={() => confirmReservation(item.id)} className="text-xs font-semibold text-sky-600">
                 {t.actions.confirm}
@@ -48,6 +54,14 @@ export default function ReservationsPage() {
                 {t.actions.cancel}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => onDelete(item.id, `${item.code} · ${item.clientName}`)}
+              className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
+            >
+              <Trash2 size={14} />
+              {t.actions.delete}
+            </button>
           </div>,
         ])}
       />

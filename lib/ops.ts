@@ -208,18 +208,30 @@ export function syncReservationToApi(reservation: Reservation, method: "POST" | 
   });
 }
 
+export function deleteReservationFromApi(id: string) {
+  if (typeof window === "undefined") return;
+  void fetch(`/api/reservations/${id}`, { method: "DELETE", keepalive: true, cache: "no-store" }).catch(() => {
+    // The next pull will retry from the server's copy.
+  });
+}
+
 export async function pullRemoteReservations() {
   if (typeof window === "undefined") return getOps();
   try {
-    const response = await fetch("/api/reservations", { cache: "no-store" });
+    const response = await fetch("/api/reservations?withDeleted=1", { cache: "no-store" });
     if (!response.ok) return getOps();
-    const remote = (await response.json()) as Reservation[];
-    if (!Array.isArray(remote) || !remote.length) return getOps();
+    const payload = (await response.json()) as { reservations?: Reservation[]; deletedIds?: string[] };
+    const remote = Array.isArray(payload.reservations) ? payload.reservations : [];
+    const deletedIds = Array.isArray(payload.deletedIds) ? payload.deletedIds : [];
+    if (!remote.length && !deletedIds.length) return getOps();
     return patchOps((prev) => {
       const byId = new Map(prev.reservations.map((item) => [item.id, item]));
       let changed = false;
+      for (const id of deletedIds) {
+        if (byId.delete(id)) changed = true;
+      }
       for (const item of remote) {
-        if (!item?.id) continue;
+        if (!item?.id || deletedIds.includes(item.id)) continue;
         const existing = byId.get(item.id);
         // Server copy is authoritative: a cancelled or edited booking must free or hold its dates here too.
         if (
