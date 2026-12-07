@@ -34,7 +34,9 @@ const dictionary = {
     },
     catalog: {
       title: "Nos véhicules disponibles",
-      subtitle: (n: number) => `${n} véhicule(s) au catalogue, disponibilité à vérifier`,
+      subtitle: (n: number) =>
+        `${n} ${n === 1 ? "véhicule prêt" : "véhicules prêts"} à réserver — disponibilité confirmée dès le choix des dates`,
+      bookNow: "Réserver maintenant",
       allBrands: "Toutes les marques",
       chooseDates: "Choisissez des dates",
       rentalDatesTitle: "Choisissez vos dates",
@@ -272,7 +274,8 @@ const dictionary = {
     },
     catalog: {
       title: "مركباتنا المتاحة",
-      subtitle: (n: number) => `${n} مركبة في الكتالوج، التوفر قيد التحقق`,
+      subtitle: (n: number) => `${n} مركبة جاهزة للحجز — يتم تأكيد التوفر فور اختيار التواريخ`,
+      bookNow: "احجز الآن",
       allBrands: "كل العلامات",
       chooseDates: "اختر التواريخ",
       rentalDatesTitle: "اختر تواريخ الإيجار",
@@ -510,7 +513,9 @@ const dictionary = {
     },
     catalog: {
       title: "Our available vehicles",
-      subtitle: (n: number) => `${n} vehicle(s) in the catalog, availability to confirm`,
+      subtitle: (n: number) =>
+        `${n} ${n === 1 ? "vehicle" : "vehicles"} ready to book — live availability confirmed upon date selection`,
+      bookNow: "Book now",
       allBrands: "All brands",
       chooseDates: "Choose dates",
       rentalDatesTitle: "Choose your dates",
@@ -748,7 +753,9 @@ const dictionary = {
     },
     catalog: {
       title: "Nuestros vehículos disponibles",
-      subtitle: (n: number) => `${n} vehículo(s) en el catálogo, disponibilidad por verificar`,
+      subtitle: (n: number) =>
+        `${n} ${n === 1 ? "vehículo listo" : "vehículos listos"} para reservar — disponibilidad confirmada al elegir las fechas`,
+      bookNow: "Reservar ahora",
       allBrands: "Todas las marcas",
       chooseDates: "Elija fechas",
       rentalDatesTitle: "Elija sus fechas",

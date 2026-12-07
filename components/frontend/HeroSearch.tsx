@@ -74,11 +74,11 @@ export function HeroSearch({ compact = false }: { compact?: boolean }) {
     <form
       onSubmit={onSubmit}
       className={cn(
-        "relative overflow-visible rounded-[28px] bg-white p-4 shadow-card dark:bg-zinc-900 sm:p-5",
+        "relative overflow-visible rounded-[28px] border border-neutral-200/80 bg-white p-4 shadow-2xl shadow-black/25 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6",
         compact ? "mx-auto max-w-6xl" : "mx-auto max-w-5xl",
       )}
     >
-      <div className="mb-4 grid grid-cols-3 gap-2 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
+      <div className="mb-4 grid grid-cols-3 gap-1 rounded-full bg-neutral-100 p-1 dark:bg-zinc-800">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = pickupType === tab.id;
@@ -87,11 +87,12 @@ export function HeroSearch({ compact = false }: { compact?: boolean }) {
               key={tab.id}
               type="button"
               onClick={() => onTab(tab.id)}
+              aria-pressed={active}
               className={cn(
-                "flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                "flex h-10 items-center justify-center gap-2 rounded-full px-3 text-sm font-semibold transition",
                 active
-                  ? "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950"
-                  : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400",
+                  ? "bg-neutral-950 text-white shadow-sm dark:bg-white dark:text-zinc-950"
+                  : "text-neutral-600 hover:bg-white/70 hover:text-neutral-950 dark:text-zinc-400 dark:hover:bg-zinc-700/60 dark:hover:text-white",
               )}
             >
               <Icon size={16} />
@@ -101,19 +102,19 @@ export function HeroSearch({ compact = false }: { compact?: boolean }) {
         })}
       </div>
 
-      <p className="mb-4 text-sm text-zinc-500">
+      <p className="mb-4 text-sm text-neutral-600 dark:text-zinc-400">
         {pickupType === "airport" ? t.hero.airportNote : pickupType === "delivery" ? t.hero.deliveryNote : t.hero.hint}
       </p>
 
       <div className="grid gap-3 lg:grid-cols-[1.2fr_minmax(0,2fr)_auto]">
         <label className="block">
-          <span className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+          <span className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-zinc-400">
             <MapPin size={12} /> {t.hero.pickupReturn}
           </span>
           <select
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            className="h-12 w-full rounded-full border border-zinc-200 bg-white px-4 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+            className="h-12 w-full cursor-pointer rounded-full border border-neutral-300 bg-neutral-50 px-4 text-sm font-medium text-neutral-900 transition hover:border-neutral-400 hover:bg-white focus:border-neutral-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/10 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:hover:border-zinc-500 dark:focus:border-white dark:focus:ring-white/10"
           >
             {options.map((option) => (
               <option key={option}>{option}</option>
@@ -130,7 +131,7 @@ export function HeroSearch({ compact = false }: { compact?: boolean }) {
         />
         <button
           type="submit"
-          className="btn-cta mt-6 flex h-12 items-center justify-center gap-2 px-6 text-sm"
+          className="btn-cta mt-6 flex h-12 items-center justify-center gap-2 px-7 text-sm font-bold"
         >
           <Search size={16} />
           {t.hero.search}

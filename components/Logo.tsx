@@ -8,7 +8,7 @@ export function Logo({ inverted = false, compact = false }: { inverted?: boolean
       className={
         inverted
           ? "inline-flex items-center rounded-xl bg-white px-2 py-1"
-          : "inline-flex items-center rounded-xl bg-white px-1 py-0.5 dark:px-2 dark:py-1"
+          : "inline-flex items-center rounded-xl bg-white px-1 py-0.5 dark:px-2"
       }
     >
       <Image

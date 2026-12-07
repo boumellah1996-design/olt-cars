@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Fuel, Gauge } from "lucide-react";
+import { ArrowRight, Fuel, Gauge } from "lucide-react";
 import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
 import { busyPeriodsFor, conflictsWith, isOffMarket } from "lib/availability";
+import { colorLabel } from "lib/colors";
 import { useI18n } from "lib/i18n";
 import { useStore } from "lib/store";
 import type { PickupType, Vehicle } from "lib/types";
@@ -46,36 +47,60 @@ export function VehicleCard({
   const pickOtherDates = bookable && clashes;
   const image = vehicle.image || vehicle.images?.[0] || FALLBACK_VEHICLE_IMAGE;
 
+  const bookHref = `/booking?vehicle=${vehicle.id}&${query}`;
+  const badge =
+    "inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-medium text-neutral-200";
+  const action =
+    "group/action mt-6 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-brand-yellow transition hover:text-yellow-300";
+  const arrow = <ArrowRight size={15} className="transition-transform group-hover/action:translate-x-0.5 rtl:rotate-180" />;
+
   return (
-    <article className="vehicle-card overflow-hidden rounded-[28px] bg-zinc-950 text-white shadow-soft">
+    <article className="vehicle-card group overflow-hidden rounded-[28px] bg-[#0F1115] text-white shadow-soft">
       <div className="grid md:grid-cols-[0.9fr_1.1fr]">
-        <div className="flex flex-col justify-between p-5">
+        <div className="flex flex-col justify-between p-5 sm:p-6">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">
               {vehicle.brand} {vehicle.model}
             </p>
-            <p className="mt-2 text-sm text-zinc-400">{vehicle.category}</p>
+            <p className="mt-2 text-sm text-neutral-400">{vehicle.category}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-zinc-900">
-                <Gauge size={12} className="me-1 inline" />
+              <span className={badge}>
+                <Gauge size={12} />
                 {t.transmission[vehicle.transmission] ?? vehicle.transmission}
               </span>
-              <span className="rounded-full bg-brand-yellow px-3 py-1 text-xs font-medium text-zinc-900">
-                <Fuel size={12} className="me-1 inline" />
+              <span className={badge}>
+                <Fuel size={12} />
                 {t.fuel[vehicle.fuel] ?? vehicle.fuel}
               </span>
             </div>
-            <p className="mt-3 text-xs text-zinc-300">
+            <p className="mt-3 text-xs text-neutral-300">
               {t.catalog.year} {vehicle.year} · {vehicle.seats} {t.catalog.seats}
-              {vehicle.color ? ` · ${vehicle.color}` : ""}
+              {vehicle.color ? ` · ${colorLabel(vehicle.color, locale)}` : ""}
             </p>
+            {clashes ? <p className="mt-3 text-xs text-rose-300">{t.catalog.busyDates}</p> : null}
           </div>
-          <p className="mt-6 text-xs text-zinc-400">
-            {!hasSearchDates ? t.catalog.chooseDates : clashes ? t.catalog.busyDates : ""}
-          </p>
+          {needsDates || pickOtherDates ? (
+            <button type="button" onClick={() => setPicking(true)} className={action}>
+              {pickOtherDates ? t.catalog.chooseOtherDates : t.catalog.chooseDates}
+              {arrow}
+            </button>
+          ) : bookable ? (
+            <Link href={bookHref} className={action}>
+              {t.catalog.bookNow}
+              {arrow}
+            </Link>
+          ) : (
+            <p className="mt-6 text-sm font-medium text-neutral-500">{t.catalog.unavailable}</p>
+          )}
         </div>
-        <div className="relative min-h-[220px] overflow-hidden bg-zinc-800">
-          <img src={image} alt={`${vehicle.brand} ${vehicle.model}`} className="absolute inset-0 h-full w-full object-cover" />
+        <div className="relative min-h-[220px] overflow-hidden bg-neutral-800">
+          <img
+            src={image}
+            alt={`${vehicle.brand} ${vehicle.model}`}
+            className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          />
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-[#0F1115] to-transparent md:hidden" />
+          <div className="pointer-events-none absolute inset-y-0 start-0 hidden w-20 bg-gradient-to-r from-[#0F1115] to-transparent rtl:bg-gradient-to-l md:block" />
           {vehicle.images && vehicle.images.length > 1 ? (
             <div className="absolute inset-x-2 bottom-2 flex gap-1">
               {vehicle.images.slice(0, 4).map((src, index) => (
@@ -92,10 +117,12 @@ export function VehicleCard({
       </div>
       <div className="flex items-center justify-between border-t border-white/10 px-5 py-4">
         <div>
-          <p className="text-xl font-bold">{formatDA(vehicle.pricePerDay, locale)}</p>
-          <p className="text-xs text-zinc-400">{t.catalog.perDay}</p>
+          <p className="flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold text-brand-yellow">{formatDA(vehicle.pricePerDay, locale)}</span>
+            <span className="text-xs text-neutral-400">{t.catalog.perDay}</span>
+          </p>
           {vehicle.price7Days ? (
-            <p className="mt-1 text-sm font-medium text-zinc-200">
+            <p className="mt-1 text-sm font-medium text-neutral-300">
               {formatDA(vehicle.price7Days, locale)} · {t.table.price7Days}
             </p>
           ) : null}
@@ -103,7 +130,7 @@ export function VehicleCard({
         <div className="flex gap-2">
           <Link
             href={`/vehicles/${vehicle.id}?${query}`}
-            className="rounded-full bg-white/10 px-4 py-2 text-sm font-medium hover:bg-white/15"
+            className="rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-medium transition hover:bg-white/15"
           >
             {t.catalog.details}
           </Link>
@@ -113,7 +140,7 @@ export function VehicleCard({
             </button>
           ) : (
             <Link
-              href={bookable ? `/booking?vehicle=${vehicle.id}&${query}` : `/vehicles/${vehicle.id}`}
+              href={bookable ? bookHref : `/vehicles/${vehicle.id}`}
               className="btn-cta px-4 py-2 text-sm"
             >
               {bookable ? t.catalog.book : t.catalog.unavailable}

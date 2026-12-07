@@ -20,7 +20,7 @@ export function PublicLayout({
     <div className="min-h-screen bg-[#f6f7f9] dark:bg-[#07080c]">
       <PublicHeader />
       {showBack && (
-        <div className="sticky top-[76px] z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
+        <div className="sticky top-16 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
           <div className="mx-auto flex max-w-6xl items-center px-4 py-3">
             <BackButton />
           </div>

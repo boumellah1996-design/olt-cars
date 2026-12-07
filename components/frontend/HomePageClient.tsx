@@ -15,12 +15,13 @@ export function HomePageClient({ initialVehicles }: { initialVehicles: Vehicle[]
 
   return (
     <PublicLayout>
-      <section className="relative bg-zinc-950">
+      <section className="relative flex min-h-[560px] items-center bg-zinc-950 sm:min-h-[640px]">
         <div className="absolute inset-0 overflow-hidden">
-          <img src={HERO_IMAGE} alt="" className="h-full w-full object-cover opacity-70" />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/40 to-black/70" />
+          <img src={HERO_IMAGE} alt="" className="h-full w-full object-cover opacity-80" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.15)_0%,rgba(0,0,0,0.55)_60%,rgba(0,0,0,0.85)_100%)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/10 to-black/80" />
         </div>
-        <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-16 sm:pb-20 sm:pt-20">
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-24 sm:py-32">
           <HeroSearch />
         </div>
       </section>

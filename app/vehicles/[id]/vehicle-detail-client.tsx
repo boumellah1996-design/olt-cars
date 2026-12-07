@@ -8,6 +8,7 @@ import { PageBackRow } from "@/components/frontend/BackButton";
 import { PublicLayout } from "@/components/frontend/PublicLayout";
 import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
 import { busyPeriodsFor, conflictsWith, isOffMarket } from "lib/availability";
+import { colorLabel } from "lib/colors";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
 import { useStore } from "lib/store";
@@ -108,7 +109,7 @@ export function VehicleDetailClient({ initialVehicle }: { initialVehicle: Vehicl
               </div>
               <div>
                 <p className="text-zinc-500">{t.table.color}</p>
-                <p className="font-semibold">{vehicle.color}</p>
+                <p className="font-semibold">{colorLabel(vehicle.color, locale)}</p>
               </div>
               <div>
                 <p className="text-zinc-500">{t.table.fuelType}</p>

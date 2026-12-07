@@ -149,17 +149,31 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 .btn-cta {
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffe14d 0%, #ffd400 100%);
-  color: #0b0d12;
-  font-weight: 600;
-  box-shadow: 0 8px 20px rgba(255, 212, 0, 0.28);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  background: #facc15;
+  color: #0a0a0a;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(250, 204, 21, 0.3);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .btn-cta:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.03);
-  box-shadow: 0 12px 26px rgba(255, 212, 0, 0.38);
+  background: #fcd34d;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(250, 204, 21, 0.42);
+}
+
+.btn-cta:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: 0 4px 12px rgba(250, 204, 21, 0.3);
+}
+
+.btn-cta:focus-visible {
+  outline: 2px solid #0a0a0a;
+  outline-offset: 2px;
+}
+
+html.dark .btn-cta:focus-visible {
+  outline-color: #facc15;
 }
 
 html.dark .vehicle-card {

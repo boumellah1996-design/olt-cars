@@ -62,6 +62,9 @@ function addOneDay(ymd: string) {
   return toYmd(next.getFullYear(), next.getMonth(), next.getDate());
 }
 
+const triggerClass =
+  "flex h-12 w-full items-center gap-2 rounded-full border bg-neutral-50 px-4 text-start text-sm transition hover:border-neutral-400 hover:bg-white dark:bg-zinc-950 dark:hover:border-zinc-500";
+
 function formatTrigger(value: string, locale: Locale, placeholder: string) {
   if (!value) return placeholder;
   const date = new Date(value);
@@ -237,34 +240,36 @@ export function DateRangePicker({
     <div ref={rootRef} className="relative">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+          <span className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-zinc-400">
             <CalendarDays size={12} /> {t.hero.start}
           </span>
           <button
             type="button"
             onClick={() => openAt("start")}
             className={cn(
-              "flex h-12 w-full items-center rounded-full border bg-white px-4 text-left text-sm dark:bg-zinc-950",
-              open && !endDate ? "border-zinc-900 dark:border-white" : "border-zinc-200 dark:border-zinc-700",
-              startAt ? "text-zinc-900 dark:text-white" : "text-zinc-400",
+              triggerClass,
+              open && !endDate ? "border-neutral-950 bg-white ring-2 ring-neutral-950/10 dark:border-white dark:ring-white/10" : "border-neutral-300 dark:border-zinc-700",
+              startAt ? "font-medium text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-zinc-400",
             )}
           >
+            <CalendarDays size={15} className="shrink-0 text-neutral-400" />
             {formatTrigger(startAt, locale, t.hero.chooseDate)}
           </button>
         </label>
         <label className="block">
-          <span className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+          <span className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-zinc-400">
             <CalendarDays size={12} /> {t.hero.end}
           </span>
           <button
             type="button"
             onClick={() => openAt("end")}
             className={cn(
-              "flex h-12 w-full items-center rounded-full border bg-white px-4 text-left text-sm dark:bg-zinc-950",
-              open && startDate && !endDate ? "border-zinc-900 dark:border-white" : "border-zinc-200 dark:border-zinc-700",
-              endAt ? "text-zinc-900 dark:text-white" : "text-zinc-400",
+              triggerClass,
+              open && startDate && !endDate ? "border-neutral-950 bg-white ring-2 ring-neutral-950/10 dark:border-white dark:ring-white/10" : "border-neutral-300 dark:border-zinc-700",
+              endAt ? "font-medium text-neutral-900 dark:text-white" : "text-neutral-500 dark:text-zinc-400",
             )}
           >
+            <CalendarDays size={15} className="shrink-0 text-neutral-400" />
             {formatTrigger(endAt, locale, t.hero.chooseDate)}
           </button>
         </label>
