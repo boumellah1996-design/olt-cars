@@ -156,7 +156,7 @@ function bindGlobalSync() {
   window.setInterval(() => {
     if (document.visibilityState !== "visible") return;
     void pullRemoteReservations();
-  }, 8000);
+  }, 15000);
 }
 
 bindGlobalSync();

@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { busyPeriodsFor, conflictsWith } from "./availability";
 import { initialState } from "./data";
-import { hasRemoteStore, readRemoteEntry, writeRemoteValue } from "./upstash";
+import { hasRemoteStore, readRemoteEntry, writeRemoteValueDetailed } from "./upstash";
 import type { Reservation } from "./types";
 
 type OpsFile = { reservations: Reservation[]; deletedIds?: string[]; revision?: number };
@@ -128,8 +128,8 @@ async function writeFile(data: OpsFile) {
     throw new Error("UPSTASH_REQUIRED");
   }
   if (hasRemoteStore()) {
-    const ok = await writeRemoteValue(REMOTE_KEY, payload);
-    if (!ok) throw new Error("UPSTASH_WRITE_FAILED");
+    const written = await writeRemoteValueDetailed(REMOTE_KEY, payload);
+    if (!written.ok) throw new Error(`UPSTASH_WRITE_FAILED:${written.detail || "unknown"}`);
   }
   return payload;
 }

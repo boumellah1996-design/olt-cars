@@ -1,4 +1,4 @@
-// Shared key/value store on Upstash Redis (REST API). Same env vars the car list already uses.
+// Shared key/value store on Upstash Redis (REST API). Same pattern as lib/fleet-remote.ts.
 
 function upstashConfigured() {
   return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
@@ -23,32 +23,33 @@ async function upstashCommand(command: Array<string | number>): Promise<CommandR
       },
       body: JSON.stringify(command),
       cache: "no-store",
-      signal: AbortSignal.timeout(8000),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      return { result: null, error: `http_${response.status}` };
+    }
     return (await response.json()) as CommandResult;
-  } catch {
-    return null;
+  } catch (error) {
+    return { result: null, error: error instanceof Error ? error.message : "fetch_failed" };
   }
 }
 
 export type RemoteRead<T> =
   | { status: "ok"; value: T }
   | { status: "missing" }
-  | { status: "error" };
+  | { status: "error"; detail?: string };
 
 /** Distinguishes a missing Redis key from a failed Upstash request. */
 export async function readRemoteEntry<T>(key: string): Promise<RemoteRead<T>> {
   if (!upstashConfigured()) return { status: "missing" };
   try {
     const data = await upstashCommand(["GET", key]);
-    if (!data) return { status: "error" };
-    if (data.error) return { status: "error" };
+    if (!data) return { status: "error", detail: "no_response" };
+    if (data.error) return { status: "error", detail: data.error };
     if (data.result == null) return { status: "missing" };
-    if (typeof data.result !== "string") return { status: "error" };
+    if (typeof data.result !== "string") return { status: "error", detail: "bad_result" };
     return { status: "ok", value: JSON.parse(data.result) as T };
-  } catch {
-    return { status: "error" };
+  } catch (error) {
+    return { status: "error", detail: error instanceof Error ? error.message : "parse_failed" };
   }
 }
 
@@ -58,12 +59,23 @@ export async function readRemoteValue<T>(key: string): Promise<T | null> {
 }
 
 export async function writeRemoteValue(key: string, value: unknown): Promise<boolean> {
-  if (!upstashConfigured()) return false;
-  try {
-    // Same success check the working fleet sync uses.
-    const data = await upstashCommand(["SET", key, JSON.stringify(value)]);
-    return data != null;
-  } catch {
-    return false;
+  const result = await writeRemoteValueDetailed(key, value);
+  return result.ok;
+}
+
+export async function writeRemoteValueDetailed(
+  key: string,
+  value: unknown,
+): Promise<{ ok: boolean; detail?: string }> {
+  if (!upstashConfigured()) return { ok: false, detail: "not_configured" };
+  const payload = JSON.stringify(value);
+  let lastDetail = "unknown";
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const data = await upstashCommand(["SET", key, payload]);
+    // Same success rule as fleet-remote: a JSON body without transport failure.
+    if (data && !data.error) return { ok: true };
+    lastDetail = data?.error || "no_response";
+    await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
   }
+  return { ok: false, detail: lastDetail };
 }

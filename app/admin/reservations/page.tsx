@@ -24,7 +24,7 @@ export default function ReservationsPage() {
     void pullRemoteReservations(true);
     const timer = window.setInterval(() => {
       void pullRemoteReservations();
-    }, 5000);
+    }, 12000);
     return () => window.clearInterval(timer);
   }, []);
 
