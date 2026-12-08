@@ -37,10 +37,14 @@ export async function POST(request: Request) {
     total: Number(body.total) || 0,
     createdAt: String(body.createdAt || new Date().toISOString()),
   };
-  const saved = await createReservationIfFree(reservation);
-  if (!saved) {
-    // Someone else already holds this car for those dates.
-    return NextResponse.json({ error: "conflict" }, { status: 409, headers: NO_STORE });
+  try {
+    const saved = await createReservationIfFree(reservation);
+    if (!saved) {
+      // Someone else already holds this car for those dates.
+      return NextResponse.json({ error: "conflict" }, { status: 409, headers: NO_STORE });
+    }
+    return NextResponse.json(saved, { status: 201, headers: NO_STORE });
+  } catch {
+    return NextResponse.json({ error: "persist_failed" }, { status: 503, headers: NO_STORE });
   }
-  return NextResponse.json(saved, { status: 201, headers: NO_STORE });
 }

@@ -128,6 +128,13 @@ function bindGlobalSync() {
   window.addEventListener("focus", () => {
     void pullRemoteReservations();
   });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void pullRemoteReservations();
+  });
+  // Keep the admin/public views in sync with new bookings without a manual refresh.
+  window.setInterval(() => {
+    void pullRemoteReservations();
+  }, 4000);
 }
 
 bindGlobalSync();
@@ -222,30 +229,28 @@ export async function pullRemoteReservations() {
     if (!response.ok) return getOps();
     const payload = (await response.json()) as { reservations?: Reservation[]; deletedIds?: string[] };
     const remote = Array.isArray(payload.reservations) ? payload.reservations : [];
-    const deletedIds = Array.isArray(payload.deletedIds) ? payload.deletedIds : [];
-    if (!remote.length && !deletedIds.length) return getOps();
+    const deletedIds = new Set(Array.isArray(payload.deletedIds) ? payload.deletedIds : []);
+    // Shared server list is the source of truth so new bookings always appear in admin.
+    const reservations = remote
+      .filter((item) => item?.id && !deletedIds.has(item.id))
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
     return patchOps((prev) => {
-      const byId = new Map(prev.reservations.map((item) => [item.id, item]));
-      let changed = false;
-      for (const id of deletedIds) {
-        if (byId.delete(id)) changed = true;
-      }
-      for (const item of remote) {
-        if (!item?.id || deletedIds.includes(item.id)) continue;
-        const existing = byId.get(item.id);
-        // Server copy is authoritative: a cancelled or edited booking must free or hold its dates here too.
-        if (
-          !existing ||
-          existing.status !== item.status ||
-          existing.startAt !== item.startAt ||
-          existing.endAt !== item.endAt
-        ) {
-          byId.set(item.id, { ...existing, ...item });
-          changed = true;
-        }
-      }
-      if (!changed) return prev;
-      const reservations = Array.from(byId.values()).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      const same =
+        prev.reservations.length === reservations.length &&
+        prev.reservations.every((item, index) => {
+          const other = reservations[index];
+          return (
+            item.id === other?.id &&
+            item.status === other?.status &&
+            item.startAt === other?.startAt &&
+            item.endAt === other?.endAt &&
+            item.clientName === other?.clientName &&
+            item.clientPhone === other?.clientPhone &&
+            item.clientWhatsapp === other?.clientWhatsapp &&
+            item.location === other?.location
+          );
+        });
+      if (same) return prev;
       return { ...prev, reservations };
     });
   } catch {

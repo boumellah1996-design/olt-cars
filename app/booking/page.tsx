@@ -9,7 +9,7 @@ import { RentalDatesModal } from "@/components/frontend/RentalDatesModal";
 import { busyPeriodsFor, conflictsWith } from "lib/availability";
 import { useFleet } from "lib/fleet";
 import { useI18n } from "lib/i18n";
-import { pullRemoteReservations } from "lib/ops";
+import { getOps, pullRemoteReservations } from "lib/ops";
 import { isPickupType, placeOptions } from "lib/places";
 import { useStore } from "lib/store";
 import type { PickupType } from "lib/types";
@@ -32,6 +32,7 @@ function BookingContent() {
   const [done, setDone] = useState<string | null>(null);
   const [pickingDates, setPickingDates] = useState(false);
   const [conflictNow, setConflictNow] = useState(false);
+  const [submitFailed, setSubmitFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const initialType = params.get("type");
   const [pickupType, setPickupType] = useState<PickupType>(isPickupType(initialType) ? initialType : "agency");
@@ -75,6 +76,7 @@ function BookingContent() {
     event.preventDefault();
     if (clash || submitting) return;
     setSubmitting(true);
+    setSubmitFailed(false);
     // Refresh the shared bookings first so the server check runs against the latest list.
     await pullRemoteReservations();
     const reservation = await createReservation({
@@ -90,7 +92,16 @@ function BookingContent() {
     });
     setSubmitting(false);
     if (!reservation) {
-      setConflictNow(true);
+      // Re-pull: if someone else took the slot, show conflict; otherwise show a save error.
+      await pullRemoteReservations();
+      const latest = getOps();
+      const stillFree = !conflictsWith(
+        startAt || "",
+        endAt || "",
+        busyPeriodsFor(vehicle!.id, latest.reservations, latest.rentals),
+      );
+      if (stillFree) setSubmitFailed(true);
+      else setConflictNow(true);
       return;
     }
     setDone(reservation.code);
@@ -225,8 +236,9 @@ function BookingContent() {
                 />
               ) : null}
               <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.booking.email} className="h-12 rounded-full border border-zinc-200 px-4 dark:border-zinc-700 dark:bg-zinc-950" />
+              {submitFailed ? <p className="text-sm font-medium text-rose-600 dark:text-rose-400">{t.booking.submitError}</p> : null}
               <button type="submit" disabled={submitting} className="h-12 rounded-full bg-zinc-950 text-sm font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-zinc-950">
-                {t.booking.confirm}
+                {submitting ? t.booking.sending : t.booking.confirm}
               </button>
             </form>
           )}

@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { busyPeriodsFor, conflictsWith } from "./availability";
 import { initialState } from "./data";
-import { readRemoteValue, writeRemoteValue } from "./upstash";
+import { hasRemoteStore, readRemoteValue, writeRemoteValue } from "./upstash";
 import type { Reservation } from "./types";
 
 type OpsFile = { reservations: Reservation[]; deletedIds?: string[] };
@@ -10,6 +10,10 @@ type OpsFile = { reservations: Reservation[]; deletedIds?: string[] };
 const FILE = path.join(process.cwd(), "data", "ops.json");
 const REMOTE_KEY = "olt:reservations:v1";
 let memory: OpsFile | null = null;
+
+function onVercel() {
+  return Boolean(process.env.VERCEL);
+}
 
 function seed(): OpsFile {
   return { reservations: initialState.reservations.map((item) => ({ ...item })) };
@@ -48,7 +52,14 @@ async function writeFile(data: OpsFile) {
   } catch {
     // Read-only hosts keep the remote and in-memory copies.
   }
-  await writeRemoteValue(REMOTE_KEY, data);
+  // On Vercel, Upstash is required — otherwise the booking dies with the serverless instance.
+  if (onVercel() && !hasRemoteStore()) {
+    throw new Error("UPSTASH_REQUIRED");
+  }
+  if (hasRemoteStore()) {
+    const ok = await writeRemoteValue(REMOTE_KEY, data);
+    if (!ok) throw new Error("UPSTASH_WRITE_FAILED");
+  }
 }
 
 export async function listReservations() {

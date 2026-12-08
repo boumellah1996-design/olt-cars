@@ -148,9 +148,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           total: (vehicle?.pricePerDay ?? 0) * days,
           createdAt: new Date().toISOString(),
         };
-        // The shared server decides first; a clash means nothing is saved.
+        // The shared server decides first; only persist locally after a confirmed save.
         const outcome = await submitReservation(reservation);
-        if (outcome === "conflict") return null;
+        if (outcome !== "ok") return null;
         updateFleet((current) =>
           current.map((v) =>
             v.id === payload.vehicleId && v.status === "available" ? { ...v, status: "reserved" as const } : v,
@@ -158,13 +158,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         );
         patchOps((prev) =>
           pushActivity(
-            { ...prev, reservations: [reservation, ...prev.reservations] },
+            { ...prev, reservations: [reservation, ...prev.reservations.filter((item) => item.id !== reservation.id)] },
             `Nouvelle réservation ${reservation.code}`,
             `حجز جديد ${reservation.code}`,
             `${payload.clientName} · ${vehicle?.brand} ${vehicle?.model}`,
             `${payload.clientName} · ${vehicle?.brand} ${vehicle?.model}`,
           ),
         );
+        // Pull again so every open admin tab converges on the shared list.
+        void pullRemoteReservations();
         return reservation;
       },
       confirmReservation: (id) => {

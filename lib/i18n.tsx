@@ -98,6 +98,8 @@ const dictionary = {
       place: "Lieu",
       address: "Adresse de livraison",
       addressPlaceholder: "Rue, quartier, commune",
+      submitError: "La réservation n'a pas pu être enregistrée. Réessayez.",
+      sending: "Envoi...",
     },
     footer: {
       rights: "© 2026 OLT Location. Tous droits réservés.",
@@ -363,6 +365,8 @@ const dictionary = {
       place: "المكان",
       address: "عنوان التوصيل",
       addressPlaceholder: "الشارع، الحي، البلدية",
+      submitError: "تعذر حفظ الحجز. حاول مرة أخرى.",
+      sending: "جاري الإرسال...",
     },
     footer: {
       rights: "© 2026 OLT Location. جميع الحقوق محفوظة.",
@@ -629,6 +633,8 @@ const dictionary = {
       place: "Place",
       address: "Delivery address",
       addressPlaceholder: "Street, neighbourhood, town",
+      submitError: "The reservation could not be saved. Please try again.",
+      sending: "Sending...",
     },
     footer: {
       rights: "© 2026 OLT Location. All rights reserved.",
@@ -895,6 +901,8 @@ const dictionary = {
       place: "Lugar",
       address: "Dirección de entrega",
       addressPlaceholder: "Calle, barrio, municipio",
+      submitError: "No se pudo guardar la reserva. Inténtelo de nuevo.",
+      sending: "Enviando...",
     },
     footer: {
       rights: "© 2026 OLT Location. Todos los derechos reservados.",
