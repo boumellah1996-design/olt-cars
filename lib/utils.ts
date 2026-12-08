@@ -72,6 +72,7 @@ export function nextCode(prefix: string, existing: string[]) {
     .map((code) => Number(code.split("-").pop()))
     .filter((n) => Number.isFinite(n));
   const next = String((Math.max(0, ...nums) || 0) + 1).padStart(6, "0");
+  // Client-side draft only — the server rewrites this if another booking already took the number.
   return `${prefix}-${new Date().getFullYear()}-${next}`;
 }
 

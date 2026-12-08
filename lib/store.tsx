@@ -138,9 +138,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setIsAdmin(false);
       },
       createReservation: async (payload) => {
+        // Always refresh first so conflict checks and code allocation see the shared list.
+        await pullRemoteReservations(true);
         const vehicle = getFleet().find((v) => v.id === payload.vehicleId);
         const days = daysBetween(payload.startAt, payload.endAt);
-        const reservation: Reservation = {
+        const draft: Reservation = {
           id: uid("res"),
           code: nextCode("OLT-RES", getOps().reservations.map((r) => r.code)),
           ...payload,
@@ -148,9 +150,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           total: (vehicle?.pricePerDay ?? 0) * days,
           createdAt: new Date().toISOString(),
         };
-        // The shared server decides first; only persist locally after a confirmed save.
-        const outcome = await submitReservation(reservation);
-        if (outcome !== "ok") return null;
+        // The shared server decides first and may rewrite the code to keep it unique.
+        const outcome = await submitReservation(draft);
+        if (outcome.status !== "ok") return null;
+        const reservation = outcome.reservation;
         updateFleet((current) =>
           current.map((v) =>
             v.id === payload.vehicleId && v.status === "available" ? { ...v, status: "reserved" as const } : v,
@@ -165,8 +168,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             `${payload.clientName} · ${vehicle?.brand} ${vehicle?.model}`,
           ),
         );
-        // Pull again so every open admin tab converges on the shared list.
-        void pullRemoteReservations();
+        // Force a fresh pull so every open admin tab converges on the shared list.
+        void pullRemoteReservations(true);
         return reservation;
       },
       confirmReservation: (id) => {

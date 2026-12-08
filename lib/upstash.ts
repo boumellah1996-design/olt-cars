@@ -4,7 +4,9 @@ export function hasRemoteStore() {
   return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 }
 
-async function command(args: Array<string | number>) {
+type CommandResult = { result?: string | number | null };
+
+async function command(args: Array<string | number>): Promise<CommandResult | null> {
   const base = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!base || !token) return null;
@@ -18,7 +20,7 @@ async function command(args: Array<string | number>) {
     cache: "no-store",
   });
   if (!response.ok) return null;
-  return (await response.json()) as { result?: string | null };
+  return (await response.json()) as CommandResult;
 }
 
 export async function readRemoteValue<T>(key: string): Promise<T | null> {
@@ -40,4 +42,22 @@ export async function writeRemoteValue(key: string, value: unknown): Promise<boo
   } catch {
     return false;
   }
+}
+
+/** Short Redis lock so concurrent booking writes cannot overwrite each other. */
+export async function withRemoteLock<T>(lockKey: string, fn: () => Promise<T>, tries = 10): Promise<T> {
+  if (!hasRemoteStore()) return fn();
+
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const locked = await command(["SET", lockKey, String(Date.now()), "NX", "EX", 6]);
+    if (locked?.result === "OK") {
+      try {
+        return await fn();
+      } finally {
+        await command(["DEL", lockKey]).catch(() => null);
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 70 + attempt * 50));
+  }
+  throw new Error("LOCK_TIMEOUT");
 }

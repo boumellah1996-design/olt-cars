@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import { MapPin, MessageCircle, Trash2 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { DataTable, StatusPill } from "@/components/admin/DataTable";
 import { useI18n } from "lib/i18n";
+import { pullRemoteReservations } from "lib/ops";
 import { useStore } from "lib/store";
 import { formatDA, formatDateTime, vehicleLabel } from "lib/utils";
 
@@ -17,6 +19,14 @@ function whatsappLink(phone: string) {
 export default function ReservationsPage() {
   const { t, locale } = useI18n();
   const { state, confirmReservation, cancelReservation, convertReservation, deleteReservation } = useStore();
+
+  useEffect(() => {
+    void pullRemoteReservations(true);
+    const timer = window.setInterval(() => {
+      void pullRemoteReservations();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   function onDelete(id: string, label: string) {
     if (!window.confirm(`${t.actions.deleteReservationConfirm}\n${label}`)) return;

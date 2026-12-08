@@ -2,13 +2,14 @@ import fs from "fs";
 import path from "path";
 import { busyPeriodsFor, conflictsWith } from "./availability";
 import { initialState } from "./data";
-import { hasRemoteStore, readRemoteValue, writeRemoteValue } from "./upstash";
+import { hasRemoteStore, readRemoteValue, withRemoteLock, writeRemoteValue } from "./upstash";
 import type { Reservation } from "./types";
 
-type OpsFile = { reservations: Reservation[]; deletedIds?: string[] };
+type OpsFile = { reservations: Reservation[]; deletedIds?: string[]; revision?: number };
 
 const FILE = path.join(process.cwd(), "data", "ops.json");
 const REMOTE_KEY = "olt:reservations:v1";
+const LOCK_KEY = "olt:reservations:lock";
 let memory: OpsFile | null = null;
 
 function onVercel() {
@@ -16,7 +17,7 @@ function onVercel() {
 }
 
 function seed(): OpsFile {
-  return { reservations: initialState.reservations.map((item) => ({ ...item })) };
+  return { reservations: initialState.reservations.map((item) => ({ ...item })), deletedIds: [], revision: 1 };
 }
 
 function readLocal(): OpsFile | null {
@@ -24,7 +25,11 @@ function readLocal(): OpsFile | null {
     const raw = fs.readFileSync(FILE, "utf8");
     const parsed = JSON.parse(raw) as Partial<OpsFile>;
     if (Array.isArray(parsed.reservations)) {
-      return { reservations: parsed.reservations, deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [] };
+      return {
+        reservations: dedupeReservations(parsed.reservations),
+        deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+        revision: Number(parsed.revision) || 1,
+      };
     }
   } catch {
     // No local file yet.
@@ -32,11 +37,40 @@ function readLocal(): OpsFile | null {
   return null;
 }
 
+function dedupeReservations(list: Reservation[]) {
+  const byId = new Map<string, Reservation>();
+  for (const item of list) {
+    if (!item?.id) continue;
+    byId.set(item.id, item);
+  }
+  return Array.from(byId.values()).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+}
+
+function allocateCode(preferred: string, existing: Reservation[]) {
+  const codes = new Set(existing.map((item) => item.code).filter(Boolean));
+  if (preferred && !codes.has(preferred)) return preferred;
+  const year = new Date().getFullYear();
+  const nums = existing
+    .map((item) => Number(String(item.code || "").split("-").pop()))
+    .filter((n) => Number.isFinite(n));
+  let next = (Math.max(0, ...nums) || 0) + 1;
+  let code = `OLT-RES-${year}-${String(next).padStart(6, "0")}`;
+  while (codes.has(code)) {
+    next += 1;
+    code = `OLT-RES-${year}-${String(next).padStart(6, "0")}`;
+  }
+  return code;
+}
+
 // Upstash is the shared copy across all visitors and server instances; local copies are fallbacks.
 async function loadFile(): Promise<OpsFile> {
   const remote = await readRemoteValue<OpsFile>(REMOTE_KEY);
   if (remote && Array.isArray(remote.reservations)) {
-    memory = { reservations: remote.reservations, deletedIds: Array.isArray(remote.deletedIds) ? remote.deletedIds : [] };
+    memory = {
+      reservations: dedupeReservations(remote.reservations),
+      deletedIds: Array.isArray(remote.deletedIds) ? remote.deletedIds : [],
+      revision: Number(remote.revision) || 1,
+    };
     return memory;
   }
   if (memory) return memory;
@@ -45,10 +79,16 @@ async function loadFile(): Promise<OpsFile> {
 }
 
 async function writeFile(data: OpsFile) {
-  memory = data;
+  const payload: OpsFile = {
+    ...data,
+    reservations: dedupeReservations(data.reservations),
+    deletedIds: Array.from(new Set(data.deletedIds || [])),
+    revision: (Number(data.revision) || 0) + 1,
+  };
+  memory = payload;
   try {
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(data, null, 2), "utf8");
+    fs.writeFileSync(FILE, JSON.stringify(payload, null, 2), "utf8");
   } catch {
     // Read-only hosts keep the remote and in-memory copies.
   }
@@ -57,9 +97,19 @@ async function writeFile(data: OpsFile) {
     throw new Error("UPSTASH_REQUIRED");
   }
   if (hasRemoteStore()) {
-    const ok = await writeRemoteValue(REMOTE_KEY, data);
+    const ok = await writeRemoteValue(REMOTE_KEY, payload);
     if (!ok) throw new Error("UPSTASH_WRITE_FAILED");
   }
+  return payload;
+}
+
+async function mutate<T>(fn: (current: OpsFile) => Promise<T> | T): Promise<T> {
+  return withRemoteLock(LOCK_KEY, async () => {
+    // Always re-read inside the lock so concurrent bookings cannot clobber each other.
+    memory = null;
+    const current = await loadFile();
+    return fn(current);
+  });
 }
 
 export async function listReservations() {
@@ -76,37 +126,46 @@ function isDeleted(current: OpsFile, id: string) {
 
 // Stores a new reservation only if the car is free for those dates. Returns null on a clash.
 export async function createReservationIfFree(reservation: Reservation) {
-  const current = await loadFile();
-  const others = current.reservations.filter((item) => item.id !== reservation.id);
-  const busy = busyPeriodsFor(reservation.vehicleId, others, []);
-  if (conflictsWith(reservation.startAt, reservation.endAt, busy)) return null;
-  await writeFile({ ...current, reservations: [reservation, ...others] });
-  return reservation;
+  return mutate(async (current) => {
+    const others = current.reservations.filter((item) => item.id !== reservation.id);
+    const busy = busyPeriodsFor(reservation.vehicleId, others, []);
+    if (conflictsWith(reservation.startAt, reservation.endAt, busy)) return null;
+    const saved: Reservation = {
+      ...reservation,
+      code: allocateCode(reservation.code, others),
+    };
+    await writeFile({ ...current, reservations: [saved, ...others] });
+    return saved;
+  });
 }
 
 // Deleted ids are refused so a stale copy in another browser cannot bring a reservation back.
 export async function upsertReservation(reservation: Reservation) {
-  const current = await loadFile();
-  if (isDeleted(current, reservation.id)) return null;
-  const reservations = [reservation, ...current.reservations.filter((item) => item.id !== reservation.id)];
-  await writeFile({ ...current, reservations });
-  return reservation;
+  return mutate(async (current) => {
+    if (isDeleted(current, reservation.id)) return null;
+    const others = current.reservations.filter((item) => item.id !== reservation.id);
+    const reservations = [{ ...reservation, code: allocateCode(reservation.code, others) }, ...others];
+    await writeFile({ ...current, reservations });
+    return reservations[0];
+  });
 }
 
 export async function patchReservation(id: string, patch: Partial<Reservation>) {
-  const current = await loadFile();
-  const existing = current.reservations.find((item) => item.id === id);
-  if (!existing) return null;
-  const next = { ...existing, ...patch, id };
-  await writeFile({
-    ...current,
-    reservations: current.reservations.map((item) => (item.id === id ? next : item)),
+  return mutate(async (current) => {
+    const existing = current.reservations.find((item) => item.id === id);
+    if (!existing) return null;
+    const next = { ...existing, ...patch, id };
+    await writeFile({
+      ...current,
+      reservations: current.reservations.map((item) => (item.id === id ? next : item)),
+    });
+    return next;
   });
-  return next;
 }
 
 export async function deleteReservation(id: string) {
-  const current = await loadFile();
-  const deletedIds = Array.from(new Set([...(current.deletedIds ?? []), id]));
-  await writeFile({ reservations: current.reservations.filter((item) => item.id !== id), deletedIds });
+  return mutate(async (current) => {
+    const deletedIds = Array.from(new Set([...(current.deletedIds ?? []), id]));
+    await writeFile({ reservations: current.reservations.filter((item) => item.id !== id), deletedIds });
+  });
 }
