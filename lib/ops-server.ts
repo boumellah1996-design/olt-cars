@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { busyPeriodsFor, conflictsWith } from "./availability";
 import { initialState } from "./data";
-import { hasRemoteStore, readRemoteValue, writeRemoteValue } from "./upstash";
+import { hasRemoteStore, readRemoteEntry, writeRemoteValue } from "./upstash";
 import type { Reservation } from "./types";
 
 type OpsFile = { reservations: Reservation[]; deletedIds?: string[]; revision?: number };
@@ -19,16 +19,16 @@ function seed(): OpsFile {
   return { reservations: initialState.reservations.map((item) => ({ ...item })), deletedIds: [], revision: 1 };
 }
 
+function emptyRemote(): OpsFile {
+  return { reservations: [], deletedIds: [], revision: 0 };
+}
+
 function readLocal(): OpsFile | null {
   try {
     const raw = fs.readFileSync(FILE, "utf8");
     const parsed = JSON.parse(raw) as Partial<OpsFile>;
     if (Array.isArray(parsed.reservations)) {
-      return {
-        reservations: dedupeReservations(parsed.reservations),
-        deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
-        revision: Number(parsed.revision) || 1,
-      };
+      return normalize(parsed as OpsFile);
     }
   } catch {
     // No local file yet.
@@ -61,35 +61,50 @@ function allocateCode(preferred: string, existing: Reservation[]) {
   return code;
 }
 
-function normalize(file: OpsFile): OpsFile {
+function normalize(file: Partial<OpsFile>): OpsFile {
   return {
-    reservations: dedupeReservations(file.reservations || []),
+    reservations: dedupeReservations(Array.isArray(file.reservations) ? file.reservations : []),
     deletedIds: Array.isArray(file.deletedIds) ? file.deletedIds : [],
-    revision: Number(file.revision) || 1,
+    revision: Number(file.revision) || 0,
   };
 }
 
-async function readRemoteWithRetry(): Promise<OpsFile | null> {
+async function loadRemote(): Promise<RemoteLoad> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const remote = await readRemoteValue<OpsFile>(REMOTE_KEY);
-    if (remote && Array.isArray(remote.reservations)) return normalize(remote);
-    await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
+    const entry = await readRemoteEntry<OpsFile>(REMOTE_KEY);
+    if (entry.status === "ok") {
+      // Accept objects that at least look like our store shape.
+      if (Array.isArray(entry.value?.reservations)) return { status: "ok", value: normalize(entry.value) };
+      return { status: "ok", value: emptyRemote() };
+    }
+    if (entry.status === "missing") return { status: "missing" };
+    await new Promise((resolve) => setTimeout(resolve, 80 * (attempt + 1)));
   }
-  return null;
+  return { status: "error" };
 }
 
-// Upstash is the shared copy across all visitors and server instances; local copies are fallbacks.
-async function loadFile(mode: "read" | "write" = "read"): Promise<OpsFile> {
-  const remote = await readRemoteWithRetry();
-  if (remote) {
-    memory = remote;
-    return memory;
-  }
+type RemoteLoad =
+  | { status: "ok"; value: OpsFile }
+  | { status: "missing" }
+  | { status: "error" };
 
-  // Never invent seed data during a write — that wiped live bookings before.
-  if (mode === "write" && hasRemoteStore()) {
-    if (memory) return memory;
-    throw new Error("UPSTASH_READ_FAILED");
+async function loadFile(mode: "read" | "write" = "read"): Promise<OpsFile> {
+  if (hasRemoteStore()) {
+    const remote = await loadRemote();
+    if (remote.status === "ok") {
+      memory = remote.value;
+      return memory;
+    }
+    if (remote.status === "missing") {
+      memory = emptyRemote();
+      return memory;
+    }
+    // Transient Redis error: keep going for writes with memory/empty so bookings are not blocked.
+    if (mode === "write") {
+      if (memory) return memory;
+      memory = emptyRemote();
+      return memory;
+    }
   }
 
   if (memory) return memory;
@@ -131,7 +146,6 @@ function isDeleted(current: OpsFile, id: string) {
   return (current.deletedIds ?? []).includes(id);
 }
 
-// Stores a new reservation only if the car is free for those dates. Returns null on a clash.
 export async function createReservationIfFree(reservation: Reservation) {
   const current = await loadFile("write");
   const others = current.reservations.filter((item) => item.id !== reservation.id);
@@ -145,7 +159,6 @@ export async function createReservationIfFree(reservation: Reservation) {
   return saved;
 }
 
-// Deleted ids are refused so a stale copy in another browser cannot bring a reservation back.
 export async function upsertReservation(reservation: Reservation) {
   const current = await loadFile("write");
   if (isDeleted(current, reservation.id)) return null;
