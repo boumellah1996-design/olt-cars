@@ -53,38 +53,10 @@ export async function writeRemoteValue(key: string, value: unknown): Promise<boo
   if (!hasRemoteStore()) return false;
   const payload = JSON.stringify(value);
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const data = await command(["SET", key, payload]);
-      if (data?.result === "OK" || data != null) return true;
-    } catch {
-      // retry
-    }
+    const data = await command(["SET", key, payload]);
+    // Successful Redis SET replies with "OK".
+    if (data && !data.error && data.result === "OK") return true;
     await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1)));
   }
   return false;
-}
-
-/**
- * Best-effort short lock. If Redis lock commands fail, we still run `fn`
- * so bookings are never blocked by the lock itself.
- */
-export async function withRemoteLock<T>(lockKey: string, fn: () => Promise<T>, tries = 5): Promise<T> {
-  if (!hasRemoteStore()) return fn();
-
-  let acquired = false;
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    // EX before NX is the most widely supported Redis SET form.
-    const locked = await command(["SET", lockKey, String(Date.now()), "EX", "8", "NX"]);
-    if (locked?.result === "OK") {
-      acquired = true;
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 60 + attempt * 40));
-  }
-
-  try {
-    return await fn();
-  } finally {
-    if (acquired) await command(["DEL", lockKey]);
-  }
 }

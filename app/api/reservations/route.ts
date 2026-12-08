@@ -44,7 +44,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "conflict" }, { status: 409, headers: NO_STORE });
     }
     return NextResponse.json(saved, { status: 201, headers: NO_STORE });
-  } catch {
-    return NextResponse.json({ error: "persist_failed" }, { status: 503, headers: NO_STORE });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "persist_failed";
+    return NextResponse.json({ error: "persist_failed", message }, { status: 503, headers: NO_STORE });
   }
 }
