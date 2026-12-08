@@ -6,9 +6,21 @@ function upstashConfigured() {
   return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
 }
 
+function cleanEnv(value: string | undefined) {
+  const raw = (value || "").trim();
+  if (
+    (raw.startsWith('"') && raw.endsWith('"')) ||
+    (raw.startsWith("'") && raw.endsWith("'"))
+  ) {
+    return raw.slice(1, -1).trim();
+  }
+  return raw;
+}
+
 async function upstashCommand(command: Array<string | number>) {
-  const base = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const base = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/$/, "");
+  let token = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
+  if (/^bearer\s+/i.test(token)) token = token.replace(/^bearer\s+/i, "").trim();
   if (!base || !token) return null;
   const response = await fetch(base, {
     method: "POST",

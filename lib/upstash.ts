@@ -10,9 +10,22 @@ export function hasRemoteStore() {
 
 type CommandResult = { result?: string | number | null; error?: string };
 
+function cleanEnv(value: string | undefined) {
+  const raw = (value || "").trim();
+  if (
+    (raw.startsWith('"') && raw.endsWith('"')) ||
+    (raw.startsWith("'") && raw.endsWith("'"))
+  ) {
+    return raw.slice(1, -1).trim();
+  }
+  return raw;
+}
+
 async function upstashCommand(command: Array<string | number>): Promise<CommandResult | null> {
-  const base = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const base = cleanEnv(process.env.UPSTASH_REDIS_REST_URL).replace(/\/$/, "");
+  let token = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
+  // Avoid "Bearer Bearer …" when the Vercel env value already includes the prefix.
+  if (/^bearer\s+/i.test(token)) token = token.replace(/^bearer\s+/i, "").trim();
   if (!base || !token) return null;
   try {
     const response = await fetch(base, {
