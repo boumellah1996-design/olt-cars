@@ -145,6 +145,7 @@ export function DateRangePicker({
       return;
     }
     emit(startDate, ymd, startTime, endTime);
+    if (!inline) setOpen(false);
   }
 
   // While choosing the return day, any day that would make the rental shorter than the minimum is not selectable.
@@ -276,67 +277,89 @@ export function DateRangePicker({
       </div>
 
       {showPanel ? (
-        <div
-          className={cn(
-            "rounded-3xl border border-zinc-100 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5",
-            inline
-              ? "mt-4"
-              : "absolute start-0 z-50 mt-2 w-[min(46rem,calc(100vw-2rem))] shadow-card lg:start-auto lg:end-0",
-          )}
-        >
-          <div className="mb-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-b border-zinc-100 pb-3 text-sm dark:border-zinc-800">
-            <span className="font-medium text-zinc-700 dark:text-zinc-200">{t.hero.startShort}</span>
-            <select
-              value={startTime}
-              onChange={(event) => emit(startDate, endDate, event.target.value, endTime)}
-              className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-sky-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-sky-400"
-            >
-              {TIMES.map((time) => (
-                <option key={`start-${time}`} value={time}>
-                  {time}
-                </option>
-              ))}
-            </select>
-            <span className="ms-2 font-medium text-zinc-700 dark:text-zinc-200">{t.hero.endShort}</span>
-            <select
-              value={endTime}
-              onChange={(event) => emit(startDate, endDate, startTime, event.target.value)}
-              className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-sky-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-sky-400"
-            >
-              {TIMES.map((time) => (
-                <option key={`end-${time}`} value={time}>
-                  {time}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-start gap-2" dir="ltr">
+        <>
+          {!inline ? (
             <button
               type="button"
-              disabled={!canGoBack}
-              onClick={() => setView((current) => shiftMonth(current.year, current.month, -1))}
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
-              aria-label="Previous month"
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <div className="grid min-w-0 flex-1 gap-8 md:grid-cols-2">
-              <Month year={view.year} month={view.month} />
-              <div className="hidden md:block">
-                <Month year={nextView.year} month={nextView.month} />
-              </div>
+              aria-label={t.actions.close}
+              className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+              onClick={() => setOpen(false)}
+            />
+          ) : null}
+          <div
+            className={cn(
+              "rounded-3xl border border-zinc-100 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5",
+              inline
+                ? "mt-4"
+                : // Mobile: fixed sheet so the calendar never covers the search CTA underneath.
+                  // Desktop: anchored dropdown under the date fields.
+                  "fixed inset-x-3 bottom-3 z-50 max-h-[min(78vh,640px)] overflow-y-auto shadow-card lg:absolute lg:inset-auto lg:start-auto lg:end-0 lg:bottom-auto lg:mt-2 lg:max-h-none lg:w-[min(46rem,calc(100vw-2rem))] lg:overflow-visible",
+            )}
+          >
+            <div className="mb-3 flex items-center justify-between gap-3 lg:hidden">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-white">{t.catalog.rentalDatesTitle}</p>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-full bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950"
+              >
+                {t.actions.close}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setView((current) => shiftMonth(current.year, current.month, 1))}
-              className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              aria-label="Next month"
-            >
-              <ChevronRight size={18} />
-            </button>
+            <div className="mb-4 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-b border-zinc-100 pb-3 text-sm dark:border-zinc-800">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200">{t.hero.startShort}</span>
+              <select
+                value={startTime}
+                onChange={(event) => emit(startDate, endDate, event.target.value, endTime)}
+                className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-sky-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-sky-400"
+              >
+                {TIMES.map((time) => (
+                  <option key={`start-${time}`} value={time}>
+                    {time}
+                  </option>
+                ))}
+              </select>
+              <span className="ms-2 font-medium text-zinc-700 dark:text-zinc-200">{t.hero.endShort}</span>
+              <select
+                value={endTime}
+                onChange={(event) => emit(startDate, endDate, startTime, event.target.value)}
+                className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-sky-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-sky-400"
+              >
+                {TIMES.map((time) => (
+                  <option key={`end-${time}`} value={time}>
+                    {time}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-start gap-2" dir="ltr">
+              <button
+                type="button"
+                disabled={!canGoBack}
+                onClick={() => setView((current) => shiftMonth(current.year, current.month, -1))}
+                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
+                aria-label="Previous month"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <div className="grid min-w-0 flex-1 gap-8 md:grid-cols-2">
+                <Month year={view.year} month={view.month} />
+                <div className="hidden md:block">
+                  <Month year={nextView.year} month={nextView.month} />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setView((current) => shiftMonth(current.year, current.month, 1))}
+                className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                aria-label="Next month"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
           </div>
-        </div>
+        </>
       ) : null}
     </div>
   );

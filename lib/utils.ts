@@ -95,3 +95,17 @@ export function todayIsoDate() {
 export function sameDay(value: string, day = todayIsoDate()) {
   return value.slice(0, 10) === day;
 }
+
+export type DueTone = "ok" | "soon" | "overdue" | "unset";
+
+/** Classify a YYYY-MM-DD due date for maintenance badges. */
+export function dueStatus(value?: string, soonDays = 30): DueTone {
+  if (!value) return "unset";
+  const due = new Date(`${value.slice(0, 10)}T12:00:00`).getTime();
+  if (Number.isNaN(due)) return "unset";
+  const now = Date.now();
+  const dayMs = 1000 * 60 * 60 * 24;
+  if (due < now) return "overdue";
+  if (due - now <= soonDays * dayMs) return "soon";
+  return "ok";
+}

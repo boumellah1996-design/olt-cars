@@ -40,6 +40,9 @@ export const initialState: AppState = {
       year: 2024,
       plate: "16-392-16",
       color: "Blanc",
+      insuranceExpiresAt: "2027-01-15",
+      oilChangeDueAt: "2026-12-20",
+      gearboxOilDueAt: "2027-03-01",
     },
     {
       id: "v-tucson",
@@ -55,6 +58,9 @@ export const initialState: AppState = {
       year: 2023,
       plate: "16-118-16",
       color: "Noir",
+      insuranceExpiresAt: "2026-11-10",
+      oilChangeDueAt: "2026-10-01",
+      gearboxOilDueAt: "2026-12-15",
     },
     {
       id: "v-208",
@@ -70,6 +76,9 @@ export const initialState: AppState = {
       year: 2023,
       plate: "16-441-16",
       color: "Rouge",
+      insuranceExpiresAt: "2027-06-01",
+      oilChangeDueAt: "2027-01-10",
+      gearboxOilDueAt: "2027-04-20",
     },
     {
       id: "v-cclass",
@@ -85,6 +94,9 @@ export const initialState: AppState = {
       year: 2024,
       plate: "16-777-16",
       color: "Noir",
+      insuranceExpiresAt: "2027-02-28",
+      oilChangeDueAt: "2026-11-25",
+      gearboxOilDueAt: "2027-05-15",
     },
     {
       id: "v-duster",
@@ -100,6 +112,9 @@ export const initialState: AppState = {
       year: 2022,
       plate: "16-205-16",
       color: "Gris",
+      insuranceExpiresAt: "2026-09-30",
+      oilChangeDueAt: "2026-09-15",
+      gearboxOilDueAt: "2026-10-05",
     },
     {
       id: "v-golf",
@@ -115,6 +130,9 @@ export const initialState: AppState = {
       year: 2023,
       plate: "16-330-16",
       color: "Blanc",
+      insuranceExpiresAt: "2027-08-01",
+      oilChangeDueAt: "2026-12-01",
+      gearboxOilDueAt: "2027-02-10",
     },
     {
       id: "v-corolla",
@@ -130,6 +148,9 @@ export const initialState: AppState = {
       year: 2024,
       plate: "16-512-16",
       color: "Argent",
+      insuranceExpiresAt: "2027-03-20",
+      oilChangeDueAt: "2027-01-05",
+      gearboxOilDueAt: "2027-06-01",
     },
     {
       id: "v-x3",
@@ -145,6 +166,9 @@ export const initialState: AppState = {
       year: 2024,
       plate: "16-900-16",
       color: "Bleu",
+      insuranceExpiresAt: "2027-09-12",
+      oilChangeDueAt: "2026-11-18",
+      gearboxOilDueAt: "2027-04-08",
     },
   ],
   clients: [

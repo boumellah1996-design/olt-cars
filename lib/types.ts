@@ -23,6 +23,12 @@ export type Vehicle = {
   year: number;
   plate: string;
   color: string;
+  /** Assurance expiry (YYYY-MM-DD). */
+  insuranceExpiresAt?: string;
+  /** Next engine oil change / vidange moteur (YYYY-MM-DD). */
+  oilChangeDueAt?: string;
+  /** Next gearbox oil change / vidange boîte (YYYY-MM-DD). */
+  gearboxOilDueAt?: string;
 };
 
 export type Client = {

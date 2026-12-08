@@ -29,7 +29,15 @@ export type VehicleFormValues = Pick<
   | "plate"
   | "color"
   | "status"
+  | "insuranceExpiresAt"
+  | "oilChangeDueAt"
+  | "gearboxOilDueAt"
 >;
+
+function readDateField(data: FormData, key: string) {
+  const value = String(data.get(key) || "").trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+}
 
 export function readVehicleForm(data: FormData, photos: string[], fallbackImage: string): VehicleFormValues {
   const fuel = String(data.get("fuel") || "essence") as Fuel;
@@ -50,6 +58,9 @@ export function readVehicleForm(data: FormData, photos: string[], fallbackImage:
     plate: String(data.get("plate") || ""),
     color: String(data.get("color") || "").trim() || "Noir",
     status: STATUSES.includes(status) ? status : "available",
+    insuranceExpiresAt: readDateField(data, "insuranceExpiresAt"),
+    oilChangeDueAt: readDateField(data, "oilChangeDueAt"),
+    gearboxOilDueAt: readDateField(data, "gearboxOilDueAt"),
   };
 }
 
@@ -184,6 +195,33 @@ export function VehicleFields({
           </select>
         </Labeled>
       ) : null}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Labeled label={t.table.insurance}>
+          <input
+            name="insuranceExpiresAt"
+            type="date"
+            defaultValue={initial?.insuranceExpiresAt || ""}
+            className={fieldClass}
+          />
+        </Labeled>
+        <Labeled label={t.table.oilChange}>
+          <input
+            name="oilChangeDueAt"
+            type="date"
+            defaultValue={initial?.oilChangeDueAt || ""}
+            className={fieldClass}
+          />
+        </Labeled>
+        <Labeled label={t.table.gearboxOil}>
+          <input
+            name="gearboxOilDueAt"
+            type="date"
+            defaultValue={initial?.gearboxOilDueAt || ""}
+            className={fieldClass}
+          />
+        </Labeled>
+      </div>
 
       <PriceInput name="price" label={t.table.price} required defaultValue={initial?.pricePerDay} />
       <PriceInput name="price7Days" label={t.table.price7Days} defaultValue={initial?.price7Days} />

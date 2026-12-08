@@ -60,7 +60,16 @@ export function normalizeVehicle(input: Partial<Vehicle> & Pick<Vehicle, "brand"
     year: Number(input.year) || new Date().getFullYear(),
     plate: (input.plate || "").trim(),
     color: (input.color || "Noir").trim(),
+    insuranceExpiresAt: normalizeDateField(input.insuranceExpiresAt),
+    oilChangeDueAt: normalizeDateField(input.oilChangeDueAt),
+    gearboxOilDueAt: normalizeDateField(input.gearboxOilDueAt),
   };
+}
+
+function normalizeDateField(value: unknown) {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : undefined;
 }
 
 const EMPTY_FLEET: Vehicle[] = [];
